@@ -13,10 +13,10 @@ Database::~Database() {
   }
 }
 
-nope_music_status Database::Open(const char* path_utf8,
+nopemusic_status Database::Open(const char* path_utf8,
                                  std::unique_ptr<Database>* out) {
   if (path_utf8 == nullptr || out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   auto database = std::unique_ptr<Database>(new Database());
@@ -28,18 +28,18 @@ nope_music_status Database::Open(const char* path_utf8,
     database->last_error_ =
         database->handle_ != nullptr ? sqlite3_errmsg(database->handle_)
                                      : "sqlite open failed";
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   if (!database->Exec("PRAGMA journal_mode=WAL;") ||
       !database->Exec("PRAGMA synchronous=NORMAL;") ||
       !database->Exec("PRAGMA foreign_keys=ON;") ||
       !database->Exec("PRAGMA busy_timeout=5000;")) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   *out = std::move(database);
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 bool Database::Exec(const char* sql) {

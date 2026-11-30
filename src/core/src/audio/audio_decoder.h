@@ -38,21 +38,21 @@ class AudioDecoder {
   AudioDecoder(const AudioDecoder&) = delete;
   AudioDecoder& operator=(const AudioDecoder&) = delete;
 
-  nope_music_status Open(const char* path_utf8, AudioInfo* info);
-  // Returns NOPE_MUSIC_OK and sets frames_out to zero at end of stream.
+  nopemusic_status Open(const char* path_utf8, AudioInfo* info);
+  // Returns NOPEMUSIC_OK and sets frames_out to zero at end of stream.
   // destination must hold max_frames * channel_count floats.
-  nope_music_status Read(float* destination, std::size_t max_frames,
+  nopemusic_status Read(float* destination, std::size_t max_frames,
                          std::size_t* frames_out);
-  nope_music_status Finalize();
+  nopemusic_status Finalize();
   void Close();
   bool is_open() const;
 
   // Repositions the stream. Samples decoded before the target are dropped, so
   // the next Read starts within one frame of position_ms.
-  nope_music_status Seek(std::int64_t position_ms);
+  nopemusic_status Seek(std::int64_t position_ms);
 
   // Convenience wrapper used by tools and tests: opens, drains and closes.
-  nope_music_status DecodeFile(const char* path_utf8, DecodedAudio* output);
+  nopemusic_status DecodeFile(const char* path_utf8, DecodedAudio* output);
 
   const std::string& LastError() const;
 

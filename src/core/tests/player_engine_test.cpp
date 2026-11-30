@@ -39,7 +39,7 @@ std::string Fixture(const std::string& name) {
 std::vector<float> DecodeSamples(const std::string& path) {
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  if (decoder.DecodeFile(path.c_str(), &audio) != NOPE_MUSIC_OK) {
+  if (decoder.DecodeFile(path.c_str(), &audio) != NOPEMUSIC_OK) {
     return {};
   }
   return audio.samples;
@@ -237,8 +237,8 @@ NOPE_TEST(plays_queue_as_one_continuous_stream) {
   const char* paths[] = {first.c_str(), second.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -257,8 +257,8 @@ NOPE_TEST(resamples_mixed_rates_without_stopping) {
   const char* paths[] = {first.c_str(), second.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -272,16 +272,16 @@ NOPE_TEST(pause_freezes_and_resumes) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   std::this_thread::sleep_for(std::chrono::milliseconds(20));
 
-  NOPE_CHECK_EQ(harness.engine.Pause(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Pause(), NOPEMUSIC_OK);
   const std::size_t frozen = harness.first()->sample_count();
   std::this_thread::sleep_for(std::chrono::milliseconds(50));
   NOPE_CHECK_EQ(harness.first()->sample_count(), frozen);
 
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -295,10 +295,10 @@ NOPE_TEST(next_skips_to_following_track) {
   const char* paths[] = {track.c_str(), track.c_str(), track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 3), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 3), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   std::this_thread::sleep_for(std::chrono::milliseconds(8));
-  NOPE_CHECK_EQ(harness.engine.Next(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Next(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -312,10 +312,10 @@ NOPE_TEST(previous_restarts_without_history) {
   const char* paths[] = {track.c_str(), track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   std::this_thread::sleep_for(std::chrono::milliseconds(10));
-  NOPE_CHECK_EQ(harness.engine.Previous(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Previous(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
   NOPE_CHECK(harness.first()->sample_count() > 0);
@@ -327,8 +327,8 @@ NOPE_TEST(skips_unreadable_track) {
   const char* paths[] = {missing.c_str(), track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -340,8 +340,8 @@ NOPE_TEST(reopens_device_after_loss) {
   const char* paths[] = {track.c_str()};
 
   Harness harness(4096);
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine, 10000));
   harness.engine.Stop();
 
@@ -356,8 +356,8 @@ NOPE_TEST(reports_position_and_duration) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   std::this_thread::sleep_for(std::chrono::milliseconds(60));
 
   NOPE_CHECK(harness.engine.DurationMs() >= 900);
@@ -365,7 +365,7 @@ NOPE_TEST(reports_position_and_duration) {
   NOPE_CHECK(position > 0);
   NOPE_CHECK(position <= harness.engine.DurationMs());
 
-  NOPE_CHECK_EQ(harness.engine.Seek(500), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Seek(500), NOPEMUSIC_OK);
   NOPE_CHECK(WaitForPosition(harness.engine, 480));
 
   harness.engine.Stop();
@@ -376,15 +376,15 @@ NOPE_TEST(seeks_while_paused) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   std::this_thread::sleep_for(std::chrono::milliseconds(20));
-  NOPE_CHECK_EQ(harness.engine.Pause(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Pause(), NOPEMUSIC_OK);
 
-  NOPE_CHECK_EQ(harness.engine.Seek(500), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Seek(500), NOPEMUSIC_OK);
   NOPE_CHECK(WaitForPosition(harness.engine, 480));
 
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 }
@@ -394,9 +394,9 @@ NOPE_TEST(applies_volume_to_output) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.SetVolume(50), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetVolume(50), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -415,9 +415,9 @@ NOPE_TEST(repeats_one_track_until_stopped) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
 
   const std::size_t one = DecodeSamples(track).size();
   NOPE_CHECK(WaitForSamples(harness.first(), one * 3 / 2, 5000));
@@ -430,9 +430,9 @@ NOPE_TEST(repeats_all_tracks_until_stopped) {
   const char* paths[] = {track.c_str(), track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(2), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(2), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
 
   const std::size_t one = DecodeSamples(track).size();
   NOPE_CHECK(WaitForSamples(harness.first(), one * 5 / 2, 5000));
@@ -445,9 +445,9 @@ NOPE_TEST(shuffle_plays_every_track_once) {
   const char* paths[] = {track.c_str(), track.c_str(), track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 3), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(3), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 3), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetRepeatMode(3), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -460,9 +460,9 @@ NOPE_TEST(mute_silences_output) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.SetMuted(true), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetMuted(true), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
@@ -480,11 +480,11 @@ NOPE_TEST(seek_clamps_to_duration) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitForPosition(harness.engine, 1));
 
-  NOPE_CHECK_EQ(harness.engine.Seek(999999), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Seek(999999), NOPEMUSIC_OK);
   NOPE_CHECK(WaitForPosition(harness.engine,
                              harness.engine.DurationMs()));
   NOPE_CHECK(harness.engine.PositionMs() <= harness.engine.DurationMs());
@@ -496,8 +496,8 @@ NOPE_TEST(device_reopen_failure_reports_error) {
   const char* paths[] = {track.c_str()};
 
   Harness harness(4096, true);
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine, 5000));
   harness.engine.Stop();
 
@@ -511,8 +511,8 @@ NOPE_TEST(error_event_on_unreadable_track) {
   const char* paths[] = {missing.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine, 5000));
   harness.engine.Stop();
 
@@ -525,8 +525,8 @@ NOPE_TEST(dispatches_events_off_the_caller_thread) {
   const char* paths[] = {track.c_str()};
 
   Harness harness;
-  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 

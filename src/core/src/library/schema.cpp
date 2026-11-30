@@ -88,15 +88,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_albums_name_artist
 
 }  // namespace
 
-nope_music_status InitializeSchema(Database& database) {
+nopemusic_status InitializeSchema(Database& database) {
   if (!database.Exec(kSchemaSql)) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   Statement read(database,
                  "SELECT value FROM meta WHERE key = 'schema_version';");
   if (!read.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   int version = 0;
@@ -107,31 +107,31 @@ nope_music_status InitializeSchema(Database& database) {
         database,
         "INSERT INTO meta(key, value) VALUES('schema_version', ?1);");
     if (!insert.valid()) {
-      return NOPE_MUSIC_ERROR_IO;
+      return NOPEMUSIC_ERROR_IO;
     }
     insert.BindText(1, std::to_string(kSchemaVersion));
     if (insert.Step()) {
-      return NOPE_MUSIC_ERROR_INTERNAL;
+      return NOPEMUSIC_ERROR_INTERNAL;
     }
     version = kSchemaVersion;
   }
 
   if (version > kSchemaVersion) {
-    return NOPE_MUSIC_ERROR_INTERNAL;
+    return NOPEMUSIC_ERROR_INTERNAL;
   }
   if (version < kSchemaVersion) {
     Statement update(
         database,
         "UPDATE meta SET value = ?1 WHERE key = 'schema_version';");
     if (!update.valid()) {
-      return NOPE_MUSIC_ERROR_IO;
+      return NOPEMUSIC_ERROR_IO;
     }
     update.BindText(1, std::to_string(kSchemaVersion));
     if (!update.Execute()) {
-      return NOPE_MUSIC_ERROR_IO;
+      return NOPEMUSIC_ERROR_IO;
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 }  // namespace nope::music

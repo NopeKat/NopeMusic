@@ -62,15 +62,15 @@ void WriteBytes(const fs::path& path, const std::vector<char>& bytes) {
 NOPE_TEST(null_arguments_rejected) {
   nope::music::AudioDecoder decoder;
   NOPE_CHECK_EQ(decoder.DecodeFile(nullptr, nullptr),
-                NOPE_MUSIC_ERROR_INVALID_ARGUMENT);
+                NOPEMUSIC_ERROR_INVALID_ARGUMENT);
 }
 
 NOPE_TEST(missing_file_returns_io_error) {
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  const nope_music_status status =
+  const nopemusic_status status =
       decoder.DecodeFile("this-file-does-not-exist.nope", &audio);
-  NOPE_CHECK_EQ(status, NOPE_MUSIC_ERROR_IO);
+  NOPE_CHECK_EQ(status, NOPEMUSIC_ERROR_IO);
   NOPE_CHECK(!decoder.LastError().empty());
 }
 
@@ -79,9 +79,9 @@ NOPE_TEST(decoder_is_reusable_after_failure) {
   nope::music::DecodedAudio audio;
 
   NOPE_CHECK_EQ(decoder.DecodeFile("missing.nope", &audio),
-                NOPE_MUSIC_ERROR_IO);
+                NOPEMUSIC_ERROR_IO);
   NOPE_CHECK_EQ(decoder.DecodeFile("also-missing.nope", &audio),
-                NOPE_MUSIC_ERROR_IO);
+                NOPEMUSIC_ERROR_IO);
   NOPE_CHECK(!decoder.LastError().empty());
 }
 
@@ -89,7 +89,7 @@ NOPE_TEST(streams_until_end_of_file) {
   const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
   nope::music::AudioDecoder decoder;
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(info.sample_rate, 44100);
   NOPE_CHECK_EQ(info.channel_count, 2);
   NOPE_CHECK(info.duration_ms >= 900);
@@ -99,7 +99,7 @@ NOPE_TEST(streams_until_end_of_file) {
   std::size_t total_frames = 0;
   while (true) {
     std::size_t frames = 0;
-    NOPE_CHECK_EQ(decoder.Read(buffer.data(), 4096, &frames), NOPE_MUSIC_OK);
+    NOPE_CHECK_EQ(decoder.Read(buffer.data(), 4096, &frames), NOPEMUSIC_OK);
     if (frames == 0) {
       break;
     }
@@ -115,7 +115,7 @@ NOPE_TEST(decodes_metadata_and_samples) {
   const std::string path = ToUtf8(FixturePath("sine_1s.flac"));
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &audio), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &audio), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(audio.sample_rate, 44100);
   NOPE_CHECK_EQ(audio.channel_count, 2);
   NOPE_CHECK_EQ(audio.codec_name, std::string("flac"));
@@ -127,7 +127,7 @@ NOPE_TEST(zero_length_file_returns_error) {
   WriteBytes(path, {});
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  NOPE_CHECK(decoder.DecodeFile(ToUtf8(path).c_str(), &audio) != NOPE_MUSIC_OK);
+  NOPE_CHECK(decoder.DecodeFile(ToUtf8(path).c_str(), &audio) != NOPEMUSIC_OK);
   std::error_code error;
   fs::remove(path, error);
 }
@@ -137,7 +137,7 @@ NOPE_TEST(text_file_returns_error) {
   WriteBytes(path, std::vector<char>(1024, 'x'));
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  NOPE_CHECK(decoder.DecodeFile(ToUtf8(path).c_str(), &audio) != NOPE_MUSIC_OK);
+  NOPE_CHECK(decoder.DecodeFile(ToUtf8(path).c_str(), &audio) != NOPEMUSIC_OK);
   std::error_code error;
   fs::remove(path, error);
 }
@@ -146,16 +146,16 @@ NOPE_TEST(seek_lands_on_the_target_sample) {
   const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio full;
-  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &full), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &full), NOPEMUSIC_OK);
 
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(decoder.Seek(500), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Seek(500), NOPEMUSIC_OK);
 
   std::vector<float> buffer(
       256 * static_cast<std::size_t>(info.channel_count), 0.0f);
   std::size_t frames = 0;
-  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 256, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 256, &frames), NOPEMUSIC_OK);
   decoder.Close();
   NOPE_CHECK(frames > 0);
 
@@ -174,9 +174,9 @@ NOPE_TEST(seek_clamps_out_of_range) {
   const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
   nope::music::AudioDecoder decoder;
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(decoder.Seek(-100), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(decoder.Seek(1000000), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Seek(-100), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Seek(1000000), NOPEMUSIC_OK);
   decoder.Close();
 }
 
@@ -184,16 +184,16 @@ NOPE_TEST(seek_to_zero_matches_the_start) {
   const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio full;
-  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &full), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &full), NOPEMUSIC_OK);
 
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(decoder.Seek(0), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Seek(0), NOPEMUSIC_OK);
 
   std::vector<float> buffer(
       128 * static_cast<std::size_t>(info.channel_count), 0.0f);
   std::size_t frames = 0;
-  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 128, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 128, &frames), NOPEMUSIC_OK);
   decoder.Close();
 
   NOPE_CHECK(frames > 0);
@@ -208,15 +208,15 @@ NOPE_TEST(read_with_zero_capacity_is_a_noop) {
   const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
   nope::music::AudioDecoder decoder;
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
 
   std::size_t frames = 123;
-  NOPE_CHECK_EQ(decoder.Read(nullptr, 0, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Read(nullptr, 0, &frames), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(frames, std::size_t{0});
 
   std::vector<float> buffer(
       64 * static_cast<std::size_t>(info.channel_count), 0.0f);
-  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 64, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 64, &frames), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(frames, std::size_t{64});
   decoder.Close();
 }
@@ -225,19 +225,19 @@ NOPE_TEST(finalize_is_idempotent) {
   const std::string path = ToUtf8(FixturePath("sine_1s.flac"));
   nope::music::AudioDecoder decoder;
   nope::music::AudioInfo info;
-  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPEMUSIC_OK);
 
   std::vector<float> buffer(
       4096 * static_cast<std::size_t>(info.channel_count), 0.0f);
   while (true) {
     std::size_t frames = 0;
-    NOPE_CHECK_EQ(decoder.Read(buffer.data(), 4096, &frames), NOPE_MUSIC_OK);
+    NOPE_CHECK_EQ(decoder.Read(buffer.data(), 4096, &frames), NOPEMUSIC_OK);
     if (frames == 0) {
       break;
     }
   }
-  NOPE_CHECK_EQ(decoder.Finalize(), NOPE_MUSIC_OK);
-  NOPE_CHECK_EQ(decoder.Finalize(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Finalize(), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Finalize(), NOPEMUSIC_OK);
   decoder.Close();
 }
 
@@ -253,24 +253,24 @@ NOPE_TEST(truncated_file_does_not_crash) {
   WriteBytes(path, bytes);
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  const nope_music_status status = decoder.DecodeFile(ToUtf8(path).c_str(), &audio);
-  NOPE_CHECK(status == NOPE_MUSIC_OK || status == NOPE_MUSIC_ERROR_IO);
+  const nopemusic_status status = decoder.DecodeFile(ToUtf8(path).c_str(), &audio);
+  NOPE_CHECK(status == NOPEMUSIC_OK || status == NOPEMUSIC_ERROR_IO);
 
   std::error_code error;
   fs::remove(path, error);
 }
 
 NOPE_TEST(reports_decode_errors_to_the_log) {
-  NOPE_CHECK_EQ(nope_music_set_log_callback(&CountLog, nullptr), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(nopemusic_set_log_callback(&CountLog, nullptr), NOPEMUSIC_OK);
   g_log_count.store(0);
 
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
   NOPE_CHECK_EQ(decoder.DecodeFile("missing-for-log.nope", &audio),
-                NOPE_MUSIC_ERROR_IO);
+                NOPEMUSIC_ERROR_IO);
   NOPE_CHECK(g_log_count.load() > 0);
 
-  NOPE_CHECK_EQ(nope_music_set_log_callback(nullptr, nullptr), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(nopemusic_set_log_callback(nullptr, nullptr), NOPEMUSIC_OK);
 }
 
 int main(int argc, char** argv) {

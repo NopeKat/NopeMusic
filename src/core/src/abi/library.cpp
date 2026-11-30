@@ -62,53 +62,53 @@ bool PrepareOutput(T* destination, uint32_t capacity, uint32_t* out_count) {
 
 }  // namespace
 
-struct nope_music_library {
+struct nopemusic_library {
   std::unique_ptr<nope::music::Library> impl;
 };
 
-extern "C" nope_music_status nope_music_library_open(
-    const char* database_path_utf8, nope_music_library** out_library) {
+extern "C" nopemusic_status nopemusic_library_open(
+    const char* database_path_utf8, nopemusic_library** out_library) {
   if (database_path_utf8 == nullptr || out_library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_library = nullptr;
 
   std::unique_ptr<nope::music::Library> library;
-  const nope_music_status status =
+  const nopemusic_status status =
       nope::music::Library::Open(database_path_utf8, &library);
-  if (status != NOPE_MUSIC_OK) {
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
-  auto handle = std::make_unique<nope_music_library>();
+  auto handle = std::make_unique<nopemusic_library>();
   handle->impl = std::move(library);
   *out_library = handle.release();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" void nope_music_library_close(nope_music_library* library) {
+extern "C" void nopemusic_library_close(nopemusic_library* library) {
   delete library;
 }
 
-extern "C" nope_music_status nope_music_library_set_cache_dir(
-    nope_music_library* library, const char* cache_dir_utf8) {
+extern "C" nopemusic_status nopemusic_library_set_cache_dir(
+    nopemusic_library* library, const char* cache_dir_utf8) {
   if (library == nullptr || cache_dir_utf8 == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   library->impl->SetCacheDir(cache_dir_utf8);
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_scan(
-    nope_music_library* library, const char* root_path_utf8,
-    nope_music_scan_result* result) {
+extern "C" nopemusic_status nopemusic_library_scan(
+    nopemusic_library* library, const char* root_path_utf8,
+    nopemusic_scan_result* result) {
   if (library == nullptr || root_path_utf8 == nullptr || result == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   nope::music::ScanTotals totals;
-  const nope_music_status status = library->impl->Scan(root_path_utf8, &totals);
-  if (status != NOPE_MUSIC_OK) {
+  const nopemusic_status status = library->impl->Scan(root_path_utf8, &totals);
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
@@ -116,87 +116,87 @@ extern "C" nope_music_status nope_music_library_scan(
   result->updated = totals.updated;
   result->skipped = totals.skipped;
   result->missing = totals.missing;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_set_scan_progress_callback(
-    nope_music_library* library, nope_music_scan_progress_callback callback,
+extern "C" nopemusic_status nopemusic_library_set_scan_progress_callback(
+    nopemusic_library* library, nopemusic_scan_progress_callback callback,
     void* user_data) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (callback == nullptr) {
     library->impl->SetScanProgressSink(nullptr);
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
   library->impl->SetScanProgressSink(
       [callback, user_data](std::uint64_t scanned, const std::string& path) {
         callback(scanned, path.empty() ? nullptr : path.c_str(), user_data);
       });
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_cancel_scan(
-    nope_music_library* library) {
+extern "C" nopemusic_status nopemusic_library_cancel_scan(
+    nopemusic_library* library) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   library->impl->CancelScan();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_remove_track(
-    nope_music_library* library, uint64_t track_id) {
+extern "C" nopemusic_status nopemusic_library_remove_track(
+    nopemusic_library* library, uint64_t track_id) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   return library->impl->RemoveTrack(track_id);
 }
 
-extern "C" nope_music_status nope_music_library_track_count(
-    const nope_music_library* library, uint64_t* out_count) {
+extern "C" nopemusic_status nopemusic_library_track_count(
+    const nopemusic_library* library, uint64_t* out_count) {
   if (library == nullptr || out_count == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_count = library->impl->TrackCount();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_album_count(
-    const nope_music_library* library, uint64_t* out_count) {
+extern "C" nopemusic_status nopemusic_library_album_count(
+    const nopemusic_library* library, uint64_t* out_count) {
   if (library == nullptr || out_count == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_count = library->impl->AlbumCount();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_artist_count(
-    const nope_music_library* library, uint64_t* out_count) {
+extern "C" nopemusic_status nopemusic_library_artist_count(
+    const nopemusic_library* library, uint64_t* out_count) {
   if (library == nullptr || out_count == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_count = library->impl->ArtistCount();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_query_tracks(
-    const nope_music_library* library, uint64_t offset, uint32_t limit,
-    nope_music_track_info* out_tracks, uint32_t capacity,
+extern "C" nopemusic_status nopemusic_library_query_tracks(
+    const nopemusic_library* library, uint64_t offset, uint32_t limit,
+    nopemusic_track_info* out_tracks, uint32_t capacity,
     uint32_t* out_count) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!PrepareOutput(out_tracks, capacity, out_count)) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (capacity == 0 || limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   std::vector<nope::music::TrackRow> rows;
-  const nope_music_status status = library->impl->QueryTracks(offset, limit, &rows);
-  if (status != NOPE_MUSIC_OK) {
+  const nopemusic_status status = library->impl->QueryTracks(offset, limit, &rows);
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
@@ -204,7 +204,7 @@ extern "C" nope_music_status nope_music_library_query_tracks(
       std::min<uint32_t>(capacity, static_cast<uint32_t>(rows.size()));
   for (uint32_t i = 0; i < count; ++i) {
     const nope::music::TrackRow& row = rows[i];
-    nope_music_track_info& info = out_tracks[i];
+    nopemusic_track_info& info = out_tracks[i];
     info.id = row.id;
     info.cover_id = row.cover_id;
     info.duration_ms = row.duration_ms;
@@ -223,26 +223,26 @@ extern "C" nope_music_status nope_music_library_query_tracks(
              kCoverTruncated, &info.flags);
   }
   *out_count = count;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_query_albums(
-    const nope_music_library* library, uint64_t offset, uint32_t limit,
-    nope_music_album_info* out_albums, uint32_t capacity,
+extern "C" nopemusic_status nopemusic_library_query_albums(
+    const nopemusic_library* library, uint64_t offset, uint32_t limit,
+    nopemusic_album_info* out_albums, uint32_t capacity,
     uint32_t* out_count) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!PrepareOutput(out_albums, capacity, out_count)) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (capacity == 0 || limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   std::vector<nope::music::AlbumRow> rows;
-  const nope_music_status status = library->impl->QueryAlbums(offset, limit, &rows);
-  if (status != NOPE_MUSIC_OK) {
+  const nopemusic_status status = library->impl->QueryAlbums(offset, limit, &rows);
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
@@ -250,7 +250,7 @@ extern "C" nope_music_status nope_music_library_query_albums(
       std::min<uint32_t>(capacity, static_cast<uint32_t>(rows.size()));
   for (uint32_t i = 0; i < count; ++i) {
     const nope::music::AlbumRow& row = rows[i];
-    nope_music_album_info& info = out_albums[i];
+    nopemusic_album_info& info = out_albums[i];
     info.id = row.id;
     info.cover_id = row.cover_id;
     info.track_count = row.track_count;
@@ -263,27 +263,27 @@ extern "C" nope_music_status nope_music_library_query_albums(
              kCoverTruncated, &info.flags);
   }
   *out_count = count;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_library_query_artists(
-    const nope_music_library* library, uint64_t offset, uint32_t limit,
-    nope_music_artist_info* out_artists, uint32_t capacity,
+extern "C" nopemusic_status nopemusic_library_query_artists(
+    const nopemusic_library* library, uint64_t offset, uint32_t limit,
+    nopemusic_artist_info* out_artists, uint32_t capacity,
     uint32_t* out_count) {
   if (library == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!PrepareOutput(out_artists, capacity, out_count)) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (capacity == 0 || limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   std::vector<nope::music::ArtistRow> rows;
-  const nope_music_status status =
+  const nopemusic_status status =
       library->impl->QueryArtists(offset, limit, &rows);
-  if (status != NOPE_MUSIC_OK) {
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
@@ -291,12 +291,12 @@ extern "C" nope_music_status nope_music_library_query_artists(
       std::min<uint32_t>(capacity, static_cast<uint32_t>(rows.size()));
   for (uint32_t i = 0; i < count; ++i) {
     const nope::music::ArtistRow& row = rows[i];
-    nope_music_artist_info& info = out_artists[i];
+    nopemusic_artist_info& info = out_artists[i];
     info.id = row.id;
     info.track_count = row.track_count;
     CopyText(info.name, sizeof(info.name), row.name, kArtistTruncated,
              &info.flags);
   }
   *out_count = count;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }

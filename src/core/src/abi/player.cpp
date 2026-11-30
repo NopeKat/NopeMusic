@@ -11,7 +11,7 @@
 namespace {
 
 struct CallbackState {
-  nope_music_event_callback callback = nullptr;
+  nopemusic_event_callback callback = nullptr;
   void* user_data = nullptr;
 };
 
@@ -19,26 +19,26 @@ struct CallbackState {
 
 // Callback state is declared before the engine so it outlives the dispatcher
 // thread that dereferences it during shutdown.
-struct nope_music_player {
+struct nopemusic_player {
   CallbackState events;
   nope::music::PlaybackStateMachine machine;
   nope::music::PlayerEngine engine;
 };
 
-extern "C" int nope_music_abi_version(void) {
-  return NOPE_MUSIC_ABI_VERSION_ITERATION;
+extern "C" int nopemusic_abi_version(void) {
+  return NOPEMUSIC_ABI_VERSION_ITERATION;
 }
 
-extern "C" const char* nope_music_abi_version_string(void) {
-  return NOPE_MUSIC_ABI_VERSION_STRING;
+extern "C" const char* nopemusic_abi_version_string(void) {
+  return NOPEMUSIC_ABI_VERSION_STRING;
 }
 
-extern "C" const char* nope_music_version_string(void) {
-  return NOPE_MUSIC_VERSION_STRING;
+extern "C" const char* nopemusic_version_string(void) {
+  return NOPEMUSIC_VERSION_STRING;
 }
 
-extern "C" nope_music_player* nope_music_player_open(void) {
-  auto* player = new (std::nothrow) nope_music_player();
+extern "C" nopemusic_player* nopemusic_player_open(void) {
+  auto* player = new (std::nothrow) nopemusic_player();
   if (player == nullptr) {
     return nullptr;
   }
@@ -51,251 +51,251 @@ extern "C" nope_music_player* nope_music_player_open(void) {
   return player;
 }
 
-extern "C" void nope_music_player_close(nope_music_player* player) {
+extern "C" void nopemusic_player_close(nopemusic_player* player) {
   delete player;
 }
 
-extern "C" nope_music_status nope_music_player_set_event_callback(
-    nope_music_player* player, nope_music_event_callback callback,
+extern "C" nopemusic_status nopemusic_player_set_event_callback(
+    nopemusic_player* player, nopemusic_event_callback callback,
     void* user_data) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   player->events.callback = callback;
   player->events.user_data = user_data;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_set_source(
-    nope_music_player* player, const char* path_utf8) {
+extern "C" nopemusic_status nopemusic_player_set_source(
+    nopemusic_player* player, const char* path_utf8) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (player->engine.finished()) {
     // The queue played out on its own; allow loading a new selection.
     player->machine.Reset();
   }
   if (player->machine.State() != nope::music::PlaybackState::Stopped) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   return player->engine.SetSource(path_utf8);
 }
 
-extern "C" nope_music_status nope_music_player_set_queue(
-    nope_music_player* player, const char* const* paths, size_t count) {
+extern "C" nopemusic_status nopemusic_player_set_queue(
+    nopemusic_player* player, const char* const* paths, size_t count) {
   if (player == nullptr || paths == nullptr || count == 0) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (player->engine.finished()) {
     player->machine.Reset();
   }
   if (player->machine.State() != nope::music::PlaybackState::Stopped) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   return player->engine.SetQueue(paths, count);
 }
 
-extern "C" nope_music_status nope_music_player_clear_queue(
-    nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_clear_queue(
+    nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (player->engine.finished()) {
     player->machine.Reset();
   }
   if (player->machine.State() != nope::music::PlaybackState::Stopped) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   return player->engine.ClearQueue();
 }
 
-extern "C" nope_music_status nope_music_player_next(nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_next(nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!player->engine.has_source()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   return player->engine.Next();
 }
 
-extern "C" nope_music_status nope_music_player_previous(
-    nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_previous(
+    nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!player->engine.has_source()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   return player->engine.Previous();
 }
 
-extern "C" nope_music_status nope_music_player_seek(nope_music_player* player,
+extern "C" nopemusic_status nopemusic_player_seek(nopemusic_player* player,
                                                     int64_t position_ms) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   return player->engine.Seek(position_ms);
 }
 
-extern "C" nope_music_status nope_music_player_position_ms(
-    const nope_music_player* player, int64_t* out_position_ms) {
+extern "C" nopemusic_status nopemusic_player_position_ms(
+    const nopemusic_player* player, int64_t* out_position_ms) {
   if (player == nullptr || out_position_ms == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_position_ms = player->engine.PositionMs();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_duration_ms(
-    const nope_music_player* player, int64_t* out_duration_ms) {
+extern "C" nopemusic_status nopemusic_player_duration_ms(
+    const nopemusic_player* player, int64_t* out_duration_ms) {
   if (player == nullptr || out_duration_ms == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_duration_ms = player->engine.DurationMs();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_set_volume(
-    nope_music_player* player, int volume) {
+extern "C" nopemusic_status nopemusic_player_set_volume(
+    nopemusic_player* player, int volume) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   return player->engine.SetVolume(volume);
 }
 
-extern "C" nope_music_status nope_music_player_volume(
-    const nope_music_player* player, int* out_volume) {
+extern "C" nopemusic_status nopemusic_player_volume(
+    const nopemusic_player* player, int* out_volume) {
   if (player == nullptr || out_volume == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_volume = player->engine.volume();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_set_muted(
-    nope_music_player* player, int muted) {
+extern "C" nopemusic_status nopemusic_player_set_muted(
+    nopemusic_player* player, int muted) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   return player->engine.SetMuted(muted != 0);
 }
 
-extern "C" nope_music_status nope_music_player_muted(
-    const nope_music_player* player, int* out_muted) {
+extern "C" nopemusic_status nopemusic_player_muted(
+    const nopemusic_player* player, int* out_muted) {
   if (player == nullptr || out_muted == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_muted = player->engine.muted() ? 1 : 0;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_set_repeat_mode(
-    nope_music_player* player, nope_music_repeat_mode mode) {
+extern "C" nopemusic_status nopemusic_player_set_repeat_mode(
+    nopemusic_player* player, nopemusic_repeat_mode mode) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   return player->engine.SetRepeatMode(static_cast<int>(mode));
 }
 
-extern "C" nope_music_status nope_music_player_repeat_mode(
-    const nope_music_player* player, nope_music_repeat_mode* out_mode) {
+extern "C" nopemusic_status nopemusic_player_repeat_mode(
+    const nopemusic_player* player, nopemusic_repeat_mode* out_mode) {
   if (player == nullptr || out_mode == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
-  *out_mode = static_cast<nope_music_repeat_mode>(player->engine.repeat_mode());
-  return NOPE_MUSIC_OK;
+  *out_mode = static_cast<nopemusic_repeat_mode>(player->engine.repeat_mode());
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_underrun_count(
-    const nope_music_player* player, uint64_t* out_count) {
+extern "C" nopemusic_status nopemusic_player_underrun_count(
+    const nopemusic_player* player, uint64_t* out_count) {
   if (player == nullptr || out_count == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_count = player->engine.underrun_count();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_has_device(
-    const nope_music_player* player, int* out_has_device) {
+extern "C" nopemusic_status nopemusic_player_has_device(
+    const nopemusic_player* player, int* out_has_device) {
   if (player == nullptr || out_has_device == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *out_has_device = player->engine.using_device() ? 1 : 0;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_play(nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_play(nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (player->engine.finished()) {
     // The queue played out on its own; allow a fresh run from the first track.
     player->machine.Reset();
   }
   if (!player->machine.CanPlay()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (player->engine.has_source()) {
-    const nope_music_status status = player->engine.Play();
-    if (status != NOPE_MUSIC_OK) {
+    const nopemusic_status status = player->engine.Play();
+    if (status != NOPEMUSIC_OK) {
       return status;
     }
   }
   player->machine.Play();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_pause(nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_pause(nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!player->machine.CanPause()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (player->engine.has_source()) {
-    const nope_music_status status = player->engine.Pause();
-    if (status != NOPE_MUSIC_OK &&
-        status != NOPE_MUSIC_ERROR_INVALID_STATE) {
+    const nopemusic_status status = player->engine.Pause();
+    if (status != NOPEMUSIC_OK &&
+        status != NOPEMUSIC_ERROR_INVALID_STATE) {
       return status;
     }
   }
   player->machine.Pause();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_status nope_music_player_stop(nope_music_player* player) {
+extern "C" nopemusic_status nopemusic_player_stop(nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!player->machine.CanStop()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (player->engine.has_source()) {
-    const nope_music_status status = player->engine.Stop();
-    if (status != NOPE_MUSIC_OK) {
+    const nopemusic_status status = player->engine.Stop();
+    if (status != NOPEMUSIC_OK) {
       return status;
     }
   }
   player->machine.Stop();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-extern "C" nope_music_playback_state nope_music_player_state(
-    const nope_music_player* player) {
+extern "C" nopemusic_playback_state nopemusic_player_state(
+    const nopemusic_player* player) {
   if (player == nullptr) {
-    return NOPE_MUSIC_PLAYBACK_STOPPED;
+    return NOPEMUSIC_PLAYBACK_STOPPED;
   }
   if (player->engine.has_source() && player->engine.finished()) {
-    return NOPE_MUSIC_PLAYBACK_STOPPED;
+    return NOPEMUSIC_PLAYBACK_STOPPED;
   }
   switch (player->machine.State()) {
     case nope::music::PlaybackState::Playing:
-      return NOPE_MUSIC_PLAYBACK_PLAYING;
+      return NOPEMUSIC_PLAYBACK_PLAYING;
     case nope::music::PlaybackState::Paused:
-      return NOPE_MUSIC_PLAYBACK_PAUSED;
+      return NOPEMUSIC_PLAYBACK_PAUSED;
     case nope::music::PlaybackState::Stopped:
     default:
-      return NOPE_MUSIC_PLAYBACK_STOPPED;
+      return NOPEMUSIC_PLAYBACK_STOPPED;
   }
 }

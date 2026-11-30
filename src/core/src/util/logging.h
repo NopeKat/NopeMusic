@@ -13,7 +13,7 @@ enum class LogLevel {
   kError = 3
 };
 
-void SetLogCallback(nope_music_log_callback callback, void* user_data);
+void SetLogCallback(nopemusic_log_callback callback, void* user_data);
 void Log(LogLevel level, const std::string& message);
 
 }  // namespace nope::music

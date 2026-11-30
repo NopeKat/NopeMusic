@@ -66,7 +66,7 @@ NOPE_TEST(open_creates_empty_library) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   NOPE_CHECK(library != nullptr);
   NOPE_CHECK_EQ(library->TrackCount(), 0u);
 }
@@ -81,10 +81,10 @@ NOPE_TEST(scan_indexes_audio_files) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 2u);
   NOPE_CHECK_EQ(totals.updated, 0u);
   NOPE_CHECK_EQ(totals.missing, 0u);
@@ -100,14 +100,14 @@ NOPE_TEST(rescan_skips_unchanged_files) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals first;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(first.added, 1u);
 
   nope::music::ScanTotals second;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(second.added, 0u);
   NOPE_CHECK_EQ(second.updated, 0u);
   NOPE_CHECK_EQ(second.skipped, 1u);
@@ -122,10 +122,10 @@ NOPE_TEST(detects_size_change) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals first;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPEMUSIC_OK);
 
   {
     std::ofstream stream(root / "tone.wav", std::ios::binary | std::ios::app);
@@ -133,7 +133,7 @@ NOPE_TEST(detects_size_change) {
   }
 
   nope::music::ScanTotals second;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(second.updated, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
 }
@@ -147,10 +147,10 @@ NOPE_TEST(flags_missing_tracks) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals first;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
 
   std::error_code error;
@@ -158,7 +158,7 @@ NOPE_TEST(flags_missing_tracks) {
   NOPE_CHECK(!error);
 
   nope::music::ScanTotals second;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(second.missing, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 0u);
 }
@@ -168,12 +168,12 @@ NOPE_TEST(rejects_missing_root) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
   const fs::path missing = temp.path() / "does-not-exist";
   NOPE_CHECK_EQ(library->Scan(ToUtf8(missing).c_str(), &totals),
-                NOPE_MUSIC_ERROR_IO);
+                NOPEMUSIC_ERROR_IO);
 }
 
 NOPE_TEST(tolerates_corrupt_audio) {
@@ -188,10 +188,10 @@ NOPE_TEST(tolerates_corrupt_audio) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
 }
@@ -207,18 +207,18 @@ NOPE_TEST(reopens_persisted_library) {
     std::unique_ptr<nope::music::Library> library;
     NOPE_CHECK_EQ(
         nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-        NOPE_MUSIC_OK);
+        NOPEMUSIC_OK);
     nope::music::ScanTotals totals;
-    NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+    NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   }
 
   std::unique_ptr<nope::music::Library> reopened;
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &reopened),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   NOPE_CHECK_EQ(reopened->TrackCount(), 1u);
 
   std::vector<nope::music::TrackRow> rows;
-  NOPE_CHECK_EQ(reopened->QueryTracks(0, 10, &rows), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(reopened->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(rows.size(), std::size_t{1});
   NOPE_CHECK(rows[0].path.find("tone.wav") != std::string::npos);
 }
@@ -233,23 +233,23 @@ NOPE_TEST(query_tracks_paginates) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
 
   std::vector<nope::music::TrackRow> page;
-  NOPE_CHECK_EQ(library->QueryTracks(0, 1, &page), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 1, &page), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(page.size(), std::size_t{1});
   const std::string first_path = page[0].path;
 
-  NOPE_CHECK_EQ(library->QueryTracks(1, 1, &page), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(1, 1, &page), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(page.size(), std::size_t{1});
   NOPE_CHECK(page[0].path != first_path);
 
-  NOPE_CHECK_EQ(library->QueryTracks(10, 1, &page), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(10, 1, &page), NOPEMUSIC_OK);
   NOPE_CHECK(page.empty());
 
-  NOPE_CHECK_EQ(library->QueryTracks(0, 0, &page), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 0, &page), NOPEMUSIC_OK);
   NOPE_CHECK(page.empty());
 }
 
@@ -263,15 +263,15 @@ NOPE_TEST(extracts_embedded_cover) {
   const fs::path database = temp.path() / "library.db";
   const fs::path cache = temp.path() / "cache";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   library->SetCacheDir(ToUtf8(cache).c_str());
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 1u);
 
   std::vector<nope::music::TrackRow> rows;
-  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(rows.size(), std::size_t{1});
   NOPE_CHECK(rows[0].cover_id != 0);
   NOPE_CHECK(!rows[0].cover_file.empty());
@@ -280,7 +280,7 @@ NOPE_TEST(extracts_embedded_cover) {
   NOPE_CHECK(fs::is_regular_file(cover));
 
   nope::music::ScanTotals again;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &again), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &again), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(again.skipped, 1u);
   NOPE_CHECK_EQ(again.added, 0u);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
@@ -295,13 +295,13 @@ NOPE_TEST(skips_cover_without_cache_dir) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
 
   std::vector<nope::music::TrackRow> rows;
-  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(rows.size(), std::size_t{1});
   NOPE_CHECK_EQ(rows[0].cover_id, std::uint64_t{0});
   NOPE_CHECK(rows[0].cover_file.empty());
@@ -320,10 +320,10 @@ NOPE_TEST(ignores_unknown_extensions) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
 }
@@ -337,10 +337,10 @@ NOPE_TEST(indexes_uppercase_extensions) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 1u);
 }
 
@@ -355,15 +355,15 @@ NOPE_TEST(dedupes_cover_art_by_content) {
   const fs::path database = temp.path() / "library.db";
   const fs::path cache = temp.path() / "cache";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   library->SetCacheDir(ToUtf8(cache).c_str());
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(totals.added, 2u);
 
   std::vector<nope::music::TrackRow> rows;
-  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(rows.size(), std::size_t{2});
   NOPE_CHECK(rows[0].cover_id != 0);
   NOPE_CHECK_EQ(rows[0].cover_id, rows[1].cover_id);
@@ -384,14 +384,14 @@ NOPE_TEST(revives_missing_track_with_same_stamp) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals first;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPEMUSIC_OK);
 
   fs::remove(track, error);
   nope::music::ScanTotals missing;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &missing), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &missing), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(missing.missing, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 0u);
 
@@ -400,7 +400,7 @@ NOPE_TEST(revives_missing_track_with_same_stamp) {
   NOPE_CHECK(!error);
 
   nope::music::ScanTotals revived;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &revived), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &revived), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(revived.updated, 1u);
   NOPE_CHECK_EQ(library->TrackCount(), 1u);
 }
@@ -417,18 +417,18 @@ NOPE_TEST(scanning_a_second_root_keeps_the_first) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   nope::music::ScanTotals first;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_a).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_a).c_str(), &first), NOPEMUSIC_OK);
 
   nope::music::ScanTotals second;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_b).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_b).c_str(), &second), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(second.missing, 0u);
   NOPE_CHECK_EQ(library->TrackCount(), 2u);
 
   nope::music::ScanTotals third;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_b).c_str(), &third), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root_b).c_str(), &third), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(third.missing, 0u);
   NOPE_CHECK_EQ(library->TrackCount(), 2u);
 }
@@ -443,7 +443,7 @@ NOPE_TEST(reports_scan_progress) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   std::uint64_t last_count = 0;
   std::size_t calls = 0;
@@ -453,7 +453,7 @@ NOPE_TEST(reports_scan_progress) {
   });
 
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
   NOPE_CHECK(calls > 0);
   NOPE_CHECK_EQ(last_count, 2u);
 }
@@ -467,7 +467,7 @@ NOPE_TEST(cancels_scan_from_the_progress_sink) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
 
   library->SetScanProgressSink([&](std::uint64_t, const std::string&) {
     library->CancelScan();
@@ -475,7 +475,7 @@ NOPE_TEST(cancels_scan_from_the_progress_sink) {
 
   nope::music::ScanTotals totals;
   NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals),
-                NOPE_MUSIC_ERROR_CANCELLED);
+                NOPEMUSIC_ERROR_CANCELLED);
 }
 
 NOPE_TEST(removes_a_track_from_the_library) {
@@ -487,18 +487,18 @@ NOPE_TEST(removes_a_track_from_the_library) {
   std::unique_ptr<nope::music::Library> library;
   const fs::path database = temp.path() / "library.db";
   NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
-                NOPE_MUSIC_OK);
+                NOPEMUSIC_OK);
   nope::music::ScanTotals totals;
-  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
 
   std::vector<nope::music::TrackRow> rows;
-  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(rows.size(), std::size_t{1});
 
-  NOPE_CHECK_EQ(library->RemoveTrack(rows[0].id), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->RemoveTrack(rows[0].id), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(library->TrackCount(), 0u);
 
-  NOPE_CHECK_EQ(library->RemoveTrack(rows[0].id), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->RemoveTrack(rows[0].id), NOPEMUSIC_OK);
 }
 
 int main(int argc, char** argv) {

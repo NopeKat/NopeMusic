@@ -19,7 +19,7 @@
 #include "audio/wasapi_output.h"
 #endif
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
 #include "audio/audio_decoder.h"
 #include "audio/resampler.h"
 #endif
@@ -399,7 +399,7 @@ struct PlayerEngine::Impl {
     return WriteResult::kOk;
   }
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
   bool ApplySeekRequest(AudioDecoder* decoder, AudioResampler* resampler,
                         int source_channels) {
     SeekRequest request;
@@ -423,7 +423,7 @@ struct PlayerEngine::Impl {
         output->Flush();
       }
     }
-    if (decoder->Seek(request.position_ms) != NOPE_MUSIC_OK) {
+    if (decoder->Seek(request.position_ms) != NOPEMUSIC_OK) {
       Log(LogLevel::kError, "player: seek failed");
       events.Emit(static_cast<int>(PlayerEvent::kError), "seek failed");
       return false;
@@ -458,7 +458,7 @@ struct PlayerEngine::Impl {
                               device.sample_rate, device.channel_count)) {
       return false;
     }
-    if (decoder->Seek(position) != NOPE_MUSIC_OK) {
+    if (decoder->Seek(position) != NOPEMUSIC_OK) {
       return false;
     }
     base_ms.store(position);
@@ -518,7 +518,7 @@ struct PlayerEngine::Impl {
         }
         AudioInfo info;
         if (decoder.Open(queue[static_cast<std::size_t>(index)].c_str(),
-                         &info) != NOPE_MUSIC_OK) {
+                         &info) != NOPEMUSIC_OK) {
           events.Emit(static_cast<int>(PlayerEvent::kError),
                       queue[static_cast<std::size_t>(index)]);
           decoder.Close();
@@ -556,9 +556,9 @@ struct PlayerEngine::Impl {
       }
 
       std::size_t frames = 0;
-      const nope_music_status status =
+      const nopemusic_status status =
           decoder.Read(source_chunk.data(), kDecodeChunkFrames, &frames);
-      if (status != NOPE_MUSIC_OK) {
+      if (status != NOPEMUSIC_OK) {
         events.Emit(static_cast<int>(PlayerEvent::kError),
                     queue[static_cast<std::size_t>(current_source.load())]);
         decoder.Close();
@@ -667,22 +667,22 @@ PlayerEngine::~PlayerEngine() {
 
 bool PlayerEngine::has_source() const { return !impl_->queue.empty(); }
 
-nope_music_status PlayerEngine::SetQueue(const char* const* paths,
+nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
                                          std::size_t count) {
   if (paths == nullptr || count == 0) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (impl_->producer_running.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
   impl_->queue.clear();
   impl_->queue.reserve(count);
   for (std::size_t i = 0; i < count; ++i) {
     if (paths[i] == nullptr) {
-      return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+      return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
     }
     impl_->queue.emplace_back(paths[i]);
   }
@@ -697,26 +697,26 @@ nope_music_status PlayerEngine::SetQueue(const char* const* paths,
     impl_->output.reset();
     impl_->output_ready = false;
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 #else
   (void)paths;
   (void)count;
-  return NOPE_MUSIC_ERROR_NOT_IMPLEMENTED;
+  return NOPEMUSIC_ERROR_NOT_IMPLEMENTED;
 #endif
 }
 
-nope_music_status PlayerEngine::SetSource(const char* path_utf8) {
+nopemusic_status PlayerEngine::SetSource(const char* path_utf8) {
   if (path_utf8 == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   const char* paths[] = {path_utf8};
   return SetQueue(paths, 1);
 }
 
-nope_music_status PlayerEngine::ClearQueue() {
+nopemusic_status PlayerEngine::ClearQueue() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (impl_->producer_running.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   impl_->queue.clear();
   {
@@ -736,10 +736,10 @@ nope_music_status PlayerEngine::ClearQueue() {
     impl_->output.reset();
     impl_->output_ready = false;
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Play() {
+nopemusic_status PlayerEngine::Play() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
 
   if (impl_->producer_running.load()) {
@@ -748,16 +748,16 @@ nope_music_status PlayerEngine::Play() {
       {
         std::lock_guard<std::mutex> out(impl_->output_mutex);
         if (!impl_->output || !impl_->output->Start()) {
-          return NOPE_MUSIC_ERROR_INTERNAL;
+          return NOPEMUSIC_ERROR_INTERNAL;
         }
       }
       impl_->Notify();
     }
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   if (impl_->queue.empty()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (impl_->producer.joinable()) {
     impl_->producer.join();
@@ -771,31 +771,31 @@ nope_music_status PlayerEngine::Play() {
     impl_->duration_ms.store(0);
   }
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
   if (!impl_->output_ready) {
     OutputFormat hint{44100, 2};
     for (const std::string& path : impl_->queue) {
       AudioDecoder probe;
       AudioInfo info;
-      if (probe.Open(path.c_str(), &info) == NOPE_MUSIC_OK) {
+      if (probe.Open(path.c_str(), &info) == NOPEMUSIC_OK) {
         hint = OutputFormat{info.sample_rate, info.channel_count};
         break;
       }
     }
     if (!impl_->EnsureOutput(hint)) {
-      return NOPE_MUSIC_ERROR_INTERNAL;
+      return NOPEMUSIC_ERROR_INTERNAL;
     }
   }
 #else
   if (!impl_->output_ready) {
-    return NOPE_MUSIC_ERROR_NOT_IMPLEMENTED;
+    return NOPEMUSIC_ERROR_NOT_IMPLEMENTED;
   }
 #endif
 
   {
     std::lock_guard<std::mutex> out(impl_->output_mutex);
     if (!impl_->output || !impl_->output->Start()) {
-      return NOPE_MUSIC_ERROR_INTERNAL;
+      return NOPEMUSIC_ERROR_INTERNAL;
     }
     impl_->base_frames.store(impl_->output->frames_played());
     impl_->device_rate.store(impl_->output->format().sample_rate);
@@ -808,13 +808,13 @@ nope_music_status PlayerEngine::Play() {
   impl_->base_ms.store(0);
   impl_->producer_running.store(true);
   impl_->producer = std::thread([this]() { impl_->ProducerLoop(); });
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Pause() {
+nopemusic_status PlayerEngine::Pause() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (!impl_->producer_running.load() || impl_->paused.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   impl_->paused.store(true);
   impl_->Notify();
@@ -824,10 +824,10 @@ nope_music_status PlayerEngine::Pause() {
       impl_->output->Stop();
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Stop() {
+nopemusic_status PlayerEngine::Stop() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   impl_->stopping.store(true);
   impl_->paused.store(false);
@@ -851,35 +851,35 @@ nope_music_status PlayerEngine::Stop() {
   if (!impl_->queue.empty()) {
     impl_->BuildOrder(0);
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Next() {
+nopemusic_status PlayerEngine::Next() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (!impl_->producer_running.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   impl_->ClearSeek();
   impl_->manual_next.store(true);
   impl_->Notify();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Previous() {
+nopemusic_status PlayerEngine::Previous() {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (!impl_->producer_running.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   impl_->ClearSeek();
   impl_->manual_previous.store(true);
   impl_->Notify();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::Seek(std::int64_t position_ms) {
+nopemusic_status PlayerEngine::Seek(std::int64_t position_ms) {
   std::lock_guard<std::mutex> lock(impl_->mutex);
   if (!impl_->producer_running.load()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (position_ms < 0) {
     position_ms = 0;
@@ -895,12 +895,12 @@ nope_music_status PlayerEngine::Seek(std::int64_t position_ms) {
     impl_->seek.position_ms = position_ms;
   }
   impl_->Notify();
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status PlayerEngine::SetRepeatMode(int mode) {
+nopemusic_status PlayerEngine::SetRepeatMode(int mode) {
   if (mode < 0 || mode > 3) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   std::lock_guard<std::mutex> lock(impl_->mutex);
   impl_->repeat.store(mode);
@@ -932,24 +932,24 @@ nope_music_status PlayerEngine::SetRepeatMode(int mode) {
       impl_->history.clear();
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 int PlayerEngine::repeat_mode() const { return impl_->repeat.load(); }
 
-nope_music_status PlayerEngine::SetVolume(int volume) {
+nopemusic_status PlayerEngine::SetVolume(int volume) {
   if (volume < 0 || volume > 100) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   impl_->volume.store(volume);
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 int PlayerEngine::volume() const { return impl_->volume.load(); }
 
-nope_music_status PlayerEngine::SetMuted(bool muted) {
+nopemusic_status PlayerEngine::SetMuted(bool muted) {
   impl_->muted.store(muted);
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 bool PlayerEngine::muted() const { return impl_->muted.load(); }

@@ -1,6 +1,6 @@
 # Shared headers target (cross-directory, no business logic).
-add_library(nope_music_shared INTERFACE)
-target_include_directories(nope_music_shared
+add_library(nopemusic_shared INTERFACE)
+target_include_directories(nopemusic_shared
   INTERFACE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../shared/include>
     $<INSTALL_INTERFACE:include>
@@ -8,26 +8,26 @@ target_include_directories(nope_music_shared
 
 # Pinned SQLite amalgamation, fetched by tools/deps/fetch-deps.ps1. The
 # version comes from the lock file so it has a single source of truth.
-set(NOPE_MUSIC_SQLITE_LOCK
+set(NOPEMUSIC_SQLITE_LOCK
   "${PROJECT_SOURCE_DIR}/tools/deps/sqlite.lock.json")
-if(NOT EXISTS "${NOPE_MUSIC_SQLITE_LOCK}")
+if(NOT EXISTS "${NOPEMUSIC_SQLITE_LOCK}")
   message(FATAL_ERROR
-    "SQLite lock file not found at ${NOPE_MUSIC_SQLITE_LOCK}.")
+    "SQLite lock file not found at ${NOPEMUSIC_SQLITE_LOCK}.")
 endif()
-file(READ "${NOPE_MUSIC_SQLITE_LOCK}" NOPE_MUSIC_SQLITE_LOCK_JSON)
-string(JSON NOPE_MUSIC_SQLITE_ASSET GET "${NOPE_MUSIC_SQLITE_LOCK_JSON}" asset)
-string(REGEX REPLACE "\\.zip$" "" NOPE_MUSIC_SQLITE_DIR_NAME
-  "${NOPE_MUSIC_SQLITE_ASSET}")
-set(NOPE_MUSIC_SQLITE_DIR
-  "${PROJECT_SOURCE_DIR}/.deps/src/${NOPE_MUSIC_SQLITE_DIR_NAME}")
-if(NOT EXISTS "${NOPE_MUSIC_SQLITE_DIR}/sqlite3.c")
+file(READ "${NOPEMUSIC_SQLITE_LOCK}" NOPEMUSIC_SQLITE_LOCK_JSON)
+string(JSON NOPEMUSIC_SQLITE_ASSET GET "${NOPEMUSIC_SQLITE_LOCK_JSON}" asset)
+string(REGEX REPLACE "\\.zip$" "" NOPEMUSIC_SQLITE_DIR_NAME
+  "${NOPEMUSIC_SQLITE_ASSET}")
+set(NOPEMUSIC_SQLITE_DIR
+  "${PROJECT_SOURCE_DIR}/.deps/src/${NOPEMUSIC_SQLITE_DIR_NAME}")
+if(NOT EXISTS "${NOPEMUSIC_SQLITE_DIR}/sqlite3.c")
   message(FATAL_ERROR
-    "SQLite amalgamation not found at ${NOPE_MUSIC_SQLITE_DIR}. "
+    "SQLite amalgamation not found at ${NOPEMUSIC_SQLITE_DIR}. "
     "Run tools/deps/fetch-deps.ps1 before configuring.")
 endif()
 
-add_library(nope_sqlite3 STATIC "${NOPE_MUSIC_SQLITE_DIR}/sqlite3.c")
-target_include_directories(nope_sqlite3 PUBLIC "${NOPE_MUSIC_SQLITE_DIR}")
+add_library(nope_sqlite3 STATIC "${NOPEMUSIC_SQLITE_DIR}/sqlite3.c")
+target_include_directories(nope_sqlite3 PUBLIC "${NOPEMUSIC_SQLITE_DIR}")
 target_compile_definitions(nope_sqlite3
   PRIVATE
     SQLITE_THREADSAFE=1
@@ -43,7 +43,7 @@ if(MSVC)
   target_compile_options(nope_sqlite3 PRIVATE /W0)
 endif()
 
-set(NOPE_MUSIC_CORE_SOURCES
+set(NOPEMUSIC_CORE_SOURCES
   src/abi/player.cpp
   src/abi/status.cpp
   src/abi/library.cpp
@@ -60,18 +60,18 @@ set(NOPE_MUSIC_CORE_SOURCES
 )
 
 if(WIN32)
-  list(APPEND NOPE_MUSIC_CORE_SOURCES src/audio/wasapi_output.cpp)
+  list(APPEND NOPEMUSIC_CORE_SOURCES src/audio/wasapi_output.cpp)
 endif()
 
-if(NOPE_MUSIC_WITH_FFMPEG)
-  list(APPEND NOPE_MUSIC_CORE_SOURCES
+if(NOPEMUSIC_WITH_FFMPEG)
+  list(APPEND NOPEMUSIC_CORE_SOURCES
     src/audio/audio_decoder.cpp
     src/audio/resampler.cpp
     src/audio/media_probe.cpp
   )
 endif()
 
-function(nope_music_configure_core target)
+function(nopemusic_configure_core target)
   target_include_directories(${target}
     PUBLIC
       $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -80,7 +80,7 @@ function(nope_music_configure_core target)
       src
   )
   target_link_libraries(${target}
-    PUBLIC nope_music_shared
+    PUBLIC nopemusic_shared
     PRIVATE nope_sqlite3
   )
   if(WIN32)
@@ -90,19 +90,19 @@ function(nope_music_configure_core target)
   if(MSVC)
     target_compile_options(${target} PRIVATE /utf-8)
   endif()
-  if(NOPE_MUSIC_WITH_FFMPEG)
-    target_compile_definitions(${target} PRIVATE NOPE_MUSIC_WITH_FFMPEG)
+  if(NOPEMUSIC_WITH_FFMPEG)
+    target_compile_definitions(${target} PRIVATE NOPEMUSIC_WITH_FFMPEG)
     target_include_directories(${target} PRIVATE ${FFmpeg_INCLUDE_DIR})
     target_link_libraries(${target} PRIVATE ${FFmpeg_LIBRARIES})
   endif()
 endfunction()
 
-add_library(nope_music_core STATIC ${NOPE_MUSIC_CORE_SOURCES})
-nope_music_configure_core(nope_music_core)
+add_library(nopemusic_core STATIC ${NOPEMUSIC_CORE_SOURCES})
+nopemusic_configure_core(nopemusic_core)
 
 # Shared library exposing the C ABI for native shells (P/Invoke, JNI, etc.).
-add_library(nope_music SHARED ${NOPE_MUSIC_CORE_SOURCES})
-nope_music_configure_core(nope_music)
+add_library(nope_music SHARED ${NOPEMUSIC_CORE_SOURCES})
+nopemusic_configure_core(nope_music)
 set_target_properties(nope_music PROPERTIES
   WINDOWS_EXPORT_ALL_SYMBOLS ON
   OUTPUT_NAME nope_music
@@ -110,13 +110,13 @@ set_target_properties(nope_music PROPERTIES
 
 add_executable(nope_probe probe/main.cpp)
 target_include_directories(nope_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(nope_probe PRIVATE nope_music_core)
+target_link_libraries(nope_probe PRIVATE nopemusic_core)
 if(MSVC)
   target_compile_options(nope_probe PRIVATE /utf-8)
 endif()
 
-if(NOPE_MUSIC_WITH_FFMPEG)
-  target_compile_definitions(nope_probe PRIVATE NOPE_MUSIC_WITH_FFMPEG)
+if(NOPEMUSIC_WITH_FFMPEG)
+  target_compile_definitions(nope_probe PRIVATE NOPEMUSIC_WITH_FFMPEG)
   target_link_libraries(nope_probe PRIVATE ${FFmpeg_LIBRARIES})
 
   # Stage FFmpeg runtime DLLs next to the executables so they run without PATH.

@@ -304,27 +304,27 @@ const std::string& AudioDecoder::LastError() const {
 
 bool AudioDecoder::is_open() const { return impl_->format != nullptr; }
 
-nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
+nopemusic_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   Close();
   impl_->last_error.clear();
   av_log_set_level(AV_LOG_QUIET);
 
   if (path == nullptr || info == nullptr) {
     impl_->SetError("null argument");
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   if (avformat_open_input(&impl_->format, path, nullptr, nullptr) < 0 ||
       impl_->format == nullptr) {
     impl_->format = nullptr;
     impl_->SetError("open input failed");
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   if (avformat_find_stream_info(impl_->format, nullptr) < 0) {
     impl_->SetError("find stream info failed");
     Close();
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   const AVCodec* codec = nullptr;
@@ -333,14 +333,14 @@ nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   if (impl_->stream_index < 0 || codec == nullptr) {
     impl_->SetError("no audio stream found");
     Close();
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   impl_->codec = avcodec_alloc_context3(codec);
   if (impl_->codec == nullptr) {
     impl_->SetError("codec context allocation failed");
     Close();
-    return NOPE_MUSIC_ERROR_OUT_OF_MEMORY;
+    return NOPEMUSIC_ERROR_OUT_OF_MEMORY;
   }
 
   const AVStream* stream = impl_->format->streams[impl_->stream_index];
@@ -348,7 +348,7 @@ nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
       avcodec_open2(impl_->codec, codec, nullptr) < 0) {
     impl_->SetError("open codec failed");
     Close();
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   impl_->packet = av_packet_alloc();
@@ -356,7 +356,7 @@ nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   if (impl_->packet == nullptr || impl_->frame == nullptr) {
     impl_->SetError("frame allocation failed");
     Close();
-    return NOPE_MUSIC_ERROR_OUT_OF_MEMORY;
+    return NOPEMUSIC_ERROR_OUT_OF_MEMORY;
   }
 
   impl_->sample_rate = impl_->codec->sample_rate;
@@ -368,7 +368,7 @@ nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   if (impl_->sample_rate <= 0 || impl_->channel_count <= 0) {
     impl_->SetError("stream reports no usable audio format");
     Close();
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   const char* codec_name = avcodec_get_name(codec->id);
@@ -386,24 +386,24 @@ nope_music_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   info->channel_count = impl_->channel_count;
   info->duration_ms = impl_->duration_ms;
   info->codec_name = impl_->codec_name;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status AudioDecoder::Read(float* destination,
+nopemusic_status AudioDecoder::Read(float* destination,
                                      std::size_t max_frames,
                                      std::size_t* frames_out) {
   if (frames_out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   *frames_out = 0;
   if (destination == nullptr && max_frames > 0) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   if (!is_open()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (max_frames == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   const std::size_t channels = static_cast<std::size_t>(impl_->channel_count);
@@ -418,13 +418,13 @@ nope_music_status AudioDecoder::Read(float* destination,
                   take * channels * sizeof(float));
       impl_->pending_offset_frames += take;
       *frames_out = take;
-      return NOPE_MUSIC_OK;
+      return NOPEMUSIC_OK;
     }
 
     impl_->ResetPending();
 
     if (impl_->resampler_flushed) {
-      return NOPE_MUSIC_OK;
+      return NOPEMUSIC_OK;
     }
 
     if (!impl_->input_eof) {
@@ -434,19 +434,19 @@ nope_music_status AudioDecoder::Read(float* destination,
       } else if (result < 0) {
         impl_->SetError(std::string("read frame failed: ") +
                         AvErrorString(result));
-        return NOPE_MUSIC_ERROR_IO;
+        return NOPEMUSIC_ERROR_IO;
       } else {
         if (impl_->packet->stream_index == impl_->stream_index) {
           const bool sent = SendPacket(impl_, impl_->packet);
           av_packet_unref(impl_->packet);
           if (!sent) {
-            return NOPE_MUSIC_ERROR_IO;
+            return NOPEMUSIC_ERROR_IO;
           }
         } else {
           av_packet_unref(impl_->packet);
         }
         if (!DrainFrames(impl_, nullptr)) {
-          return NOPE_MUSIC_ERROR_IO;
+          return NOPEMUSIC_ERROR_IO;
         }
         continue;
       }
@@ -455,19 +455,19 @@ nope_music_status AudioDecoder::Read(float* destination,
     if (!impl_->flush_sent) {
       impl_->flush_sent = true;
       if (!SendPacket(impl_, nullptr)) {
-        return NOPE_MUSIC_ERROR_IO;
+        return NOPEMUSIC_ERROR_IO;
       }
       impl_->idle_drain_attempts = 0;
     }
 
     std::size_t added = 0;
     if (!DrainFrames(impl_, &added)) {
-      return NOPE_MUSIC_ERROR_IO;
+      return NOPEMUSIC_ERROR_IO;
     }
 
     if (impl_->decoder_done) {
       if (!FlushResampler(impl_)) {
-        return NOPE_MUSIC_ERROR_IO;
+        return NOPEMUSIC_ERROR_IO;
       }
       impl_->resampler_flushed = true;
       continue;
@@ -477,7 +477,7 @@ nope_music_status AudioDecoder::Read(float* destination,
       ++impl_->idle_drain_attempts;
       if (impl_->idle_drain_attempts > 1000) {
         impl_->SetError("decoder stalled while draining");
-        return NOPE_MUSIC_ERROR_INTERNAL;
+        return NOPEMUSIC_ERROR_INTERNAL;
       }
     } else {
       impl_->idle_drain_attempts = 0;
@@ -485,23 +485,23 @@ nope_music_status AudioDecoder::Read(float* destination,
   }
 }
 
-nope_music_status AudioDecoder::Finalize() {
+nopemusic_status AudioDecoder::Finalize() {
   if (!is_open()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (impl_->resampler_flushed) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
   if (!FlushResampler(impl_)) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   impl_->resampler_flushed = true;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status AudioDecoder::Seek(std::int64_t position_ms) {
+nopemusic_status AudioDecoder::Seek(std::int64_t position_ms) {
   if (!is_open()) {
-    return NOPE_MUSIC_ERROR_INVALID_STATE;
+    return NOPEMUSIC_ERROR_INVALID_STATE;
   }
 
   if (position_ms < 0) {
@@ -517,7 +517,7 @@ nope_music_status AudioDecoder::Seek(std::int64_t position_ms) {
   if (av_seek_frame(impl_->format, impl_->stream_index, timestamp,
                     AVSEEK_FLAG_BACKWARD) < 0) {
     impl_->SetError("seek failed");
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   avcodec_flush_buffers(impl_->codec);
@@ -541,7 +541,7 @@ nope_music_status AudioDecoder::Seek(std::int64_t position_ms) {
     av_packet_unref(impl_->packet);
   }
   impl_->seek_target_ms = position_ms;
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 void AudioDecoder::Close() {
@@ -579,15 +579,15 @@ void AudioDecoder::Close() {
   impl_->seek_target_ms = -1;
 }
 
-nope_music_status AudioDecoder::DecodeFile(const char* path,
+nopemusic_status AudioDecoder::DecodeFile(const char* path,
                                            DecodedAudio* output) {
   if (output == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   AudioInfo info;
-  nope_music_status status = Open(path, &info);
-  if (status != NOPE_MUSIC_OK) {
+  nopemusic_status status = Open(path, &info);
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
@@ -604,7 +604,7 @@ nope_music_status AudioDecoder::DecodeFile(const char* path,
   while (true) {
     std::size_t frames = 0;
     status = Read(chunk.data(), kChunkFrames, &frames);
-    if (status != NOPE_MUSIC_OK) {
+    if (status != NOPEMUSIC_OK) {
       Close();
       return status;
     }
@@ -619,12 +619,12 @@ nope_music_status AudioDecoder::DecodeFile(const char* path,
 
   status = Finalize();
   Close();
-  if (status != NOPE_MUSIC_OK) {
+  if (status != NOPEMUSIC_OK) {
     return status;
   }
 
   *output = std::move(decoded);
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 }  // namespace nope::music

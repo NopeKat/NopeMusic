@@ -21,7 +21,7 @@ class Database {
   Database(const Database&) = delete;
   Database& operator=(const Database&) = delete;
 
-  static nope_music_status Open(const char* path_utf8,
+  static nopemusic_status Open(const char* path_utf8,
                                 std::unique_ptr<Database>* out);
 
   sqlite3* handle() const { return handle_; }

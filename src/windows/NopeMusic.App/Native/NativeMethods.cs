@@ -8,12 +8,12 @@ internal static unsafe partial class NativeMethods
 {
     private const string LibraryName = "nope_music";
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_abi_version")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_abi_version")]
     internal static partial int AbiVersion();
 
     // The core returns a pointer to static storage, so marshal it by hand
     // instead of letting the interop layer guess at ownership.
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_abi_version_string")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_abi_version_string")]
     private static partial IntPtr AbiVersionStringPointer();
 
     internal static string AbiVersionString()
@@ -24,7 +24,7 @@ internal static unsafe partial class NativeMethods
             : Marshal.PtrToStringUTF8(pointer) ?? string.Empty;
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_version_string")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_version_string")]
     private static partial IntPtr VersionStringPointer();
 
     internal static string VersionString()
@@ -35,7 +35,7 @@ internal static unsafe partial class NativeMethods
             : Marshal.PtrToStringUTF8(pointer) ?? string.Empty;
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_status_message")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_status_message")]
     private static partial IntPtr StatusMessagePointer(int status);
 
     internal static string StatusMessage(int status)
@@ -48,56 +48,56 @@ internal static unsafe partial class NativeMethods
 
     // ---- Player -----------------------------------------------------------
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_open")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_open")]
     internal static partial IntPtr PlayerOpen();
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_close")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_close")]
     internal static partial void PlayerClose(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_set_queue")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_queue")]
     private static partial int PlayerSetQueueRaw(IntPtr player, IntPtr paths,
                                                  UIntPtr count);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_play")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_play")]
     internal static partial int PlayerPlay(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_pause")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_pause")]
     internal static partial int PlayerPause(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_stop")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_stop")]
     internal static partial int PlayerStop(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_next")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_next")]
     internal static partial int PlayerNext(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_previous")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_previous")]
     internal static partial int PlayerPrevious(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_seek")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_seek")]
     internal static partial int PlayerSeek(IntPtr player, long positionMs);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_position_ms")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_position_ms")]
     internal static partial int PlayerPositionMs(IntPtr player, out long positionMs);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_duration_ms")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_duration_ms")]
     internal static partial int PlayerDurationMs(IntPtr player, out long durationMs);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_set_volume")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_volume")]
     internal static partial int PlayerSetVolume(IntPtr player, int volume);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_set_muted")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_muted")]
     internal static partial int PlayerSetMuted(IntPtr player, int muted);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_set_repeat_mode")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_repeat_mode")]
     internal static partial int PlayerSetRepeatMode(IntPtr player, int mode);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_state")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_state")]
     internal static partial int PlayerState(IntPtr player);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_has_device")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_has_device")]
     internal static partial int PlayerHasDevice(IntPtr player, out int hasDevice);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_player_set_event_callback")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_event_callback")]
     private static partial int PlayerSetEventCallbackRaw(IntPtr player,
                                                         IntPtr callback,
                                                         IntPtr userData);
@@ -183,29 +183,29 @@ internal static unsafe partial class NativeMethods
         public fixed byte CoverFile[1024];
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_open",
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_open",
         StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int LibraryOpen(string databasePath,
                                             out IntPtr library);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_close")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_close")]
     internal static partial void LibraryClose(IntPtr library);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_set_cache_dir",
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_set_cache_dir",
         StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int LibrarySetCacheDir(IntPtr library,
                                                    string cacheDir);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_scan",
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_scan",
         StringMarshalling = StringMarshalling.Utf8)]
     internal static partial int LibraryScan(IntPtr library, string rootPath,
                                             out ScanResult result);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_track_count")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_track_count")]
     internal static partial int LibraryTrackCount(IntPtr library,
                                                   out ulong count);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_tracks")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_query_tracks")]
     internal static partial int LibraryQueryTracks(IntPtr library, ulong offset,
                                                    uint limit,
                                                    [Out] TrackInfo[] tracks,
@@ -236,14 +236,14 @@ internal static unsafe partial class NativeMethods
         public fixed byte Name[256];
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_cancel_scan")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_cancel_scan")]
     internal static partial int LibraryCancelScan(IntPtr library);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_remove_track")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_remove_track")]
     internal static partial int LibraryRemoveTrack(IntPtr library, ulong trackId);
 
     [LibraryImport(LibraryName,
-        EntryPoint = "nope_music_library_set_scan_progress_callback")]
+        EntryPoint = "nopemusic_library_set_scan_progress_callback")]
     private static partial int LibrarySetScanProgressCallbackRaw(
         IntPtr library, IntPtr callback, IntPtr userData);
 
@@ -275,7 +275,7 @@ internal static unsafe partial class NativeMethods
         }
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_set_log_callback")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_set_log_callback")]
     private static partial int SetLogCallbackRaw(IntPtr callback,
                                                  IntPtr userData);
 
@@ -304,14 +304,14 @@ internal static unsafe partial class NativeMethods
         }
     }
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_albums")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_query_albums")]
     internal static partial int LibraryQueryAlbums(IntPtr library, ulong offset,
                                                    uint limit,
                                                    [Out] AlbumInfo[] albums,
                                                    uint capacity,
                                                    out uint written);
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_artists")]
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_query_artists")]
     internal static partial int LibraryQueryArtists(IntPtr library, ulong offset,
                                                     uint limit,
                                                     [Out] ArtistInfo[] artists,

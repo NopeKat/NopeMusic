@@ -5,7 +5,7 @@
 #include <string>
 #include <thread>
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
 #include "audio/audio_decoder.h"
 #endif
 
@@ -18,26 +18,26 @@
 namespace {
 
 void print_usage() {
-  std::printf("nope_probe %s\n", NOPE_MUSIC_VERSION_STRING);
+  std::printf("nope_probe %s\n", NOPEMUSIC_VERSION_STRING);
   std::printf("usage: nope_probe <command> [file]\n");
   std::printf("  version          print ABI and version\n");
   std::printf("  smoke            run a state-machine smoke check\n");
   std::printf("  --scan <db> <dir>  scan a directory into a media library\n");
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
   std::printf("  --info <file>    print codec, sample rate, channels, duration\n");
   std::printf("  --pcm <file>     print the SHA-256 of decoded float32 PCM\n");
   std::printf("  --play <file>    play a file and report device and underruns\n");
 #endif
 }
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
 int run_info(const char* path) {
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  const nope_music_status status = decoder.DecodeFile(path, &audio);
-  if (status != NOPE_MUSIC_OK) {
+  const nopemusic_status status = decoder.DecodeFile(path, &audio);
+  if (status != NOPEMUSIC_OK) {
     std::fprintf(stderr, "info: %s (%s)\n",
-                 nope_music_status_message(status), decoder.LastError().c_str());
+                 nopemusic_status_message(status), decoder.LastError().c_str());
     return 1;
   }
 
@@ -53,9 +53,9 @@ int run_info(const char* path) {
 int run_pcm(const char* path) {
   nope::music::AudioDecoder decoder;
   nope::music::DecodedAudio audio;
-  const nope_music_status status = decoder.DecodeFile(path, &audio);
-  if (status != NOPE_MUSIC_OK) {
-    std::fprintf(stderr, "pcm: %s (%s)\n", nope_music_status_message(status),
+  const nopemusic_status status = decoder.DecodeFile(path, &audio);
+  if (status != NOPEMUSIC_OK) {
+    std::fprintf(stderr, "pcm: %s (%s)\n", nopemusic_status_message(status),
                  decoder.LastError().c_str());
     return 1;
   }
@@ -79,28 +79,28 @@ int run_pcm(const char* path) {
 int run_play(const char* path) {
   nope::music::AudioDecoder decoder;
   nope::music::AudioInfo info;
-  const nope_music_status opened = decoder.Open(path, &info);
-  if (opened != NOPE_MUSIC_OK) {
+  const nopemusic_status opened = decoder.Open(path, &info);
+  if (opened != NOPEMUSIC_OK) {
     std::fprintf(stderr, "play: %s (%s)\n",
-                 nope_music_status_message(opened), decoder.LastError().c_str());
+                 nopemusic_status_message(opened), decoder.LastError().c_str());
     return 1;
   }
   decoder.Close();
 
-  nope_music_player* player = nope_music_player_open();
+  nopemusic_player* player = nopemusic_player_open();
   if (player == nullptr) {
     std::fprintf(stderr, "play: open failed\n");
     return 1;
   }
 
-  nope_music_status status = nope_music_player_set_source(player, path);
-  if (status == NOPE_MUSIC_OK) {
-    status = nope_music_player_play(player);
+  nopemusic_status status = nopemusic_player_set_source(player, path);
+  if (status == NOPEMUSIC_OK) {
+    status = nopemusic_player_play(player);
   }
 
   int has_device = 0;
-  if (status == NOPE_MUSIC_OK) {
-    nope_music_player_has_device(player, &has_device);
+  if (status == NOPEMUSIC_OK) {
+    nopemusic_player_has_device(player, &has_device);
     std::printf("device: %s\n", has_device != 0 ? "wasapi" : "null");
     const auto duration =
         std::chrono::milliseconds(info.duration_ms > 0 ? info.duration_ms : 1000);
@@ -108,44 +108,44 @@ int run_play(const char* path) {
   }
 
   uint64_t underruns = 0;
-  nope_music_player_underrun_count(player, &underruns);
-  if (status == NOPE_MUSIC_OK) {
+  nopemusic_player_underrun_count(player, &underruns);
+  if (status == NOPEMUSIC_OK) {
     std::printf("underruns: %llu\n",
                 static_cast<unsigned long long>(underruns));
-    status = nope_music_player_stop(player);
+    status = nopemusic_player_stop(player);
   } else {
-    std::fprintf(stderr, "play: %s\n", nope_music_status_message(status));
+    std::fprintf(stderr, "play: %s\n", nopemusic_status_message(status));
   }
 
-  nope_music_player_close(player);
-  return status == NOPE_MUSIC_OK ? 0 : 1;
+  nopemusic_player_close(player);
+  return status == NOPEMUSIC_OK ? 0 : 1;
 }
 #endif
 
 int run_scan(const char* database_path, const char* root_path) {
-  nope_music_library* library = nullptr;
-  nope_music_status status =
-      nope_music_library_open(database_path, &library);
-  if (status != NOPE_MUSIC_OK) {
-    std::fprintf(stderr, "scan: %s\n", nope_music_status_message(status));
+  nopemusic_library* library = nullptr;
+  nopemusic_status status =
+      nopemusic_library_open(database_path, &library);
+  if (status != NOPEMUSIC_OK) {
+    std::fprintf(stderr, "scan: %s\n", nopemusic_status_message(status));
     return 1;
   }
 
   const auto started = std::chrono::steady_clock::now();
-  nope_music_scan_result result{};
-  status = nope_music_library_scan(library, root_path, &result);
+  nopemusic_scan_result result{};
+  status = nopemusic_library_scan(library, root_path, &result);
   const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                            std::chrono::steady_clock::now() - started)
                            .count();
 
   uint64_t tracks = 0;
-  if (status == NOPE_MUSIC_OK) {
-    nope_music_library_track_count(library, &tracks);
+  if (status == NOPEMUSIC_OK) {
+    nopemusic_library_track_count(library, &tracks);
   }
-  nope_music_library_close(library);
+  nopemusic_library_close(library);
 
-  if (status != NOPE_MUSIC_OK) {
-    std::fprintf(stderr, "scan: %s\n", nope_music_status_message(status));
+  if (status != NOPEMUSIC_OK) {
+    std::fprintf(stderr, "scan: %s\n", nopemusic_status_message(status));
     return 1;
   }
 
@@ -170,21 +170,21 @@ int main(int argc, char** argv) {
   }
 
   if (std::strcmp(argv[1], "version") == 0) {
-    std::printf("version: %s\n", NOPE_MUSIC_VERSION_STRING);
-    std::printf("abi: %s\n", nope_music_abi_version_string());
+    std::printf("version: %s\n", NOPEMUSIC_VERSION_STRING);
+    std::printf("abi: %s\n", nopemusic_abi_version_string());
     return 0;
   }
 
   if (std::strcmp(argv[1], "smoke") == 0) {
-    nope_music_player* player = nope_music_player_open();
+    nopemusic_player* player = nopemusic_player_open();
     if (player == nullptr) {
       std::printf("smoke: open failed\n");
       return 1;
     }
-    nope_music_status status = nope_music_player_play(player);
-    bool ok = status == NOPE_MUSIC_OK &&
-              nope_music_player_state(player) == NOPE_MUSIC_PLAYBACK_PLAYING;
-    nope_music_player_close(player);
+    nopemusic_status status = nopemusic_player_play(player);
+    bool ok = status == NOPEMUSIC_OK &&
+              nopemusic_player_state(player) == NOPEMUSIC_PLAYBACK_PLAYING;
+    nopemusic_player_close(player);
     std::printf("smoke: %s\n", ok ? "ok" : "failed");
     return ok ? 0 : 1;
   }
@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
     return run_scan(argv[2], argv[3]);
   }
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
   if (std::strcmp(argv[1], "--info") == 0 && argc == 3) {
     return run_info(argv[2]);
   }

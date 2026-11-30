@@ -1,6 +1,6 @@
 #include "audio/media_probe.h"
 
-#ifdef NOPE_MUSIC_WITH_FFMPEG
+#ifdef NOPEMUSIC_WITH_FFMPEG
 
 #include <cstdlib>
 #include <string>
@@ -157,4 +157,4 @@ bool ReadTrackMetadata(const char*, TrackMetadata*) { return false; }
 
 }  // namespace nope::music
 
-#endif  // NOPE_MUSIC_WITH_FFMPEG
+#endif  // NOPEMUSIC_WITH_FFMPEG

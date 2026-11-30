@@ -9,91 +9,91 @@
 extern "C" {
 #endif
 
-typedef struct nope_music_player nope_music_player;
+typedef struct nopemusic_player nopemusic_player;
 
-typedef enum nope_music_playback_state {
-  NOPE_MUSIC_PLAYBACK_STOPPED = 0,
-  NOPE_MUSIC_PLAYBACK_PLAYING = 1,
-  NOPE_MUSIC_PLAYBACK_PAUSED = 2
-} nope_music_playback_state;
+typedef enum nopemusic_playback_state {
+  NOPEMUSIC_PLAYBACK_STOPPED = 0,
+  NOPEMUSIC_PLAYBACK_PLAYING = 1,
+  NOPEMUSIC_PLAYBACK_PAUSED = 2
+} nopemusic_playback_state;
 
-typedef enum nope_music_repeat_mode {
-  NOPE_MUSIC_REPEAT_SEQUENTIAL = 0,
-  NOPE_MUSIC_REPEAT_ONE = 1,
-  NOPE_MUSIC_REPEAT_ALL = 2,
-  NOPE_MUSIC_REPEAT_SHUFFLE = 3
-} nope_music_repeat_mode;
+typedef enum nopemusic_repeat_mode {
+  NOPEMUSIC_REPEAT_SEQUENTIAL = 0,
+  NOPEMUSIC_REPEAT_ONE = 1,
+  NOPEMUSIC_REPEAT_ALL = 2,
+  NOPEMUSIC_REPEAT_SHUFFLE = 3
+} nopemusic_repeat_mode;
 
-typedef enum nope_music_event_type {
-  NOPE_MUSIC_EVENT_TRACK_CHANGED = 0,
-  NOPE_MUSIC_EVENT_QUEUE_FINISHED = 1,
-  NOPE_MUSIC_EVENT_DEVICE_LOST = 2,
-  NOPE_MUSIC_EVENT_DEVICE_REOPENED = 3,
-  NOPE_MUSIC_EVENT_ERROR = 4
-} nope_music_event_type;
+typedef enum nopemusic_event_type {
+  NOPEMUSIC_EVENT_TRACK_CHANGED = 0,
+  NOPEMUSIC_EVENT_QUEUE_FINISHED = 1,
+  NOPEMUSIC_EVENT_DEVICE_LOST = 2,
+  NOPEMUSIC_EVENT_DEVICE_REOPENED = 3,
+  NOPEMUSIC_EVENT_ERROR = 4
+} nopemusic_event_type;
 
 // Invoked on the engine's dispatch thread; message is only valid for the
 // duration of the call. Callbacks must not call back into the player.
-typedef void (*nope_music_event_callback)(int type, const char* message_utf8,
+typedef void (*nopemusic_event_callback)(int type, const char* message_utf8,
                                           void* user_data);
-nope_music_status nope_music_player_set_event_callback(
-    nope_music_player* player, nope_music_event_callback callback,
+nopemusic_status nopemusic_player_set_event_callback(
+    nopemusic_player* player, nopemusic_event_callback callback,
     void* user_data);
 
-nope_music_player* nope_music_player_open(void);
-void nope_music_player_close(nope_music_player* player);
+nopemusic_player* nopemusic_player_open(void);
+void nopemusic_player_close(nopemusic_player* player);
 
 // Loads and decodes a file so the next play() reaches the output device. Only
 // valid while stopped; the call blocks until decoding finishes.
-nope_music_status nope_music_player_set_source(nope_music_player* player,
+nopemusic_status nopemusic_player_set_source(nopemusic_player* player,
                                                const char* path_utf8);
 
 // Replaces the queue. Only valid while stopped. Playback advances through the
 // queue without stopping the output, so adjacent files are gapless at the
 // buffer level.
-nope_music_status nope_music_player_set_queue(nope_music_player* player,
+nopemusic_status nopemusic_player_set_queue(nopemusic_player* player,
                                               const char* const* paths,
                                               size_t count);
-nope_music_status nope_music_player_clear_queue(nope_music_player* player);
+nopemusic_status nopemusic_player_clear_queue(nopemusic_player* player);
 
 // Skips to the next queued track; valid while playing or paused.
-nope_music_status nope_music_player_next(nope_music_player* player);
-nope_music_status nope_music_player_previous(nope_music_player* player);
+nopemusic_status nopemusic_player_next(nopemusic_player* player);
+nopemusic_status nopemusic_player_previous(nopemusic_player* player);
 
-nope_music_status nope_music_player_seek(nope_music_player* player,
+nopemusic_status nopemusic_player_seek(nopemusic_player* player,
                                          int64_t position_ms);
-nope_music_status nope_music_player_position_ms(const nope_music_player* player,
+nopemusic_status nopemusic_player_position_ms(const nopemusic_player* player,
                                                 int64_t* out_position_ms);
-nope_music_status nope_music_player_duration_ms(const nope_music_player* player,
+nopemusic_status nopemusic_player_duration_ms(const nopemusic_player* player,
                                                 int64_t* out_duration_ms);
 
-nope_music_status nope_music_player_set_volume(nope_music_player* player,
+nopemusic_status nopemusic_player_set_volume(nopemusic_player* player,
                                                int volume);
-nope_music_status nope_music_player_volume(const nope_music_player* player,
+nopemusic_status nopemusic_player_volume(const nopemusic_player* player,
                                            int* out_volume);
-nope_music_status nope_music_player_set_muted(nope_music_player* player,
+nopemusic_status nopemusic_player_set_muted(nopemusic_player* player,
                                               int muted);
-nope_music_status nope_music_player_muted(const nope_music_player* player,
+nopemusic_status nopemusic_player_muted(const nopemusic_player* player,
                                           int* out_muted);
 
-nope_music_status nope_music_player_set_repeat_mode(
-    nope_music_player* player, nope_music_repeat_mode mode);
-nope_music_status nope_music_player_repeat_mode(
-    const nope_music_player* player, nope_music_repeat_mode* out_mode);
+nopemusic_status nopemusic_player_set_repeat_mode(
+    nopemusic_player* player, nopemusic_repeat_mode mode);
+nopemusic_status nopemusic_player_repeat_mode(
+    const nopemusic_player* player, nopemusic_repeat_mode* out_mode);
 
-nope_music_status nope_music_player_play(nope_music_player* player);
-nope_music_status nope_music_player_pause(nope_music_player* player);
-nope_music_status nope_music_player_stop(nope_music_player* player);
+nopemusic_status nopemusic_player_play(nopemusic_player* player);
+nopemusic_status nopemusic_player_pause(nopemusic_player* player);
+nopemusic_status nopemusic_player_stop(nopemusic_player* player);
 
 // Size of the current output's ring underruns and whether a real device is in
 // use (false means the headless fallback is active).
-nope_music_status nope_music_player_underrun_count(const nope_music_player* player,
+nopemusic_status nopemusic_player_underrun_count(const nopemusic_player* player,
                                                    uint64_t* out_count);
-nope_music_status nope_music_player_has_device(const nope_music_player* player,
+nopemusic_status nopemusic_player_has_device(const nopemusic_player* player,
                                                int* out_has_device);
 
 // Returns STOPPED once the queue has played to its end.
-nope_music_playback_state nope_music_player_state(const nope_music_player* player);
+nopemusic_playback_state nopemusic_player_state(const nopemusic_player* player);
 
 #ifdef __cplusplus
 }

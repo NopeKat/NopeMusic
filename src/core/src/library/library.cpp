@@ -129,25 +129,25 @@ Library::Library(std::unique_ptr<Database> database)
 
 Library::~Library() = default;
 
-nope_music_status Library::Open(const char* database_path_utf8,
+nopemusic_status Library::Open(const char* database_path_utf8,
                                 std::unique_ptr<Library>* out) {
   if (database_path_utf8 == nullptr || out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   std::unique_ptr<Database> database;
-  const nope_music_status opened = Database::Open(database_path_utf8, &database);
-  if (opened != NOPE_MUSIC_OK) {
+  const nopemusic_status opened = Database::Open(database_path_utf8, &database);
+  if (opened != NOPEMUSIC_OK) {
     return opened;
   }
 
-  const nope_music_status schema = InitializeSchema(*database);
-  if (schema != NOPE_MUSIC_OK) {
+  const nopemusic_status schema = InitializeSchema(*database);
+  if (schema != NOPEMUSIC_OK) {
     return schema;
   }
 
   *out = std::unique_ptr<Library>(new Library(std::move(database)));
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 void Library::SetCacheDir(const char* cache_dir_utf8) {
@@ -173,20 +173,20 @@ std::string Library::CoverPath(const std::string& file_name) const {
   return result;
 }
 
-nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
+nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   if (root_utf8 == nullptr || totals == nullptr || root_utf8[0] == '\0') {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   std::error_code error;
   const fs::path root_path(ToU8String(root_utf8));
   if (!fs::is_directory(root_path, error) || error) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   const std::string root_key = NormalizePathKey(root_utf8);
   if (root_key.empty()) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
   const std::int64_t scan_started = NowMillis();
@@ -240,11 +240,11 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   if (!select.valid() || !touch.valid() || !revive.valid() ||
       !update_cover.valid() || !cover_insert.valid() || !cover_select.valid() ||
       !upsert.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   if (!database_->Exec("BEGIN;")) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   int processed = 0;
@@ -254,14 +254,14 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       fs::directory_options::skip_permission_denied;
   fs::recursive_directory_iterator iterator(root_path, options, error);
   if (error) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   const fs::recursive_directory_iterator end;
   for (; iterator != end; iterator.increment(error)) {
     if (cancel_requested_.load()) {
       database_->Exec("ROLLBACK;");
       Log(LogLevel::kInfo, "library: scan cancelled");
-      return NOPE_MUSIC_ERROR_CANCELLED;
+      return NOPEMUSIC_ERROR_CANCELLED;
     }
     const fs::directory_entry& entry = *iterator;
     if (!entry.is_regular_file(error) || error) {
@@ -423,19 +423,19 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
 
   if (failed) {
     database_->Exec("ROLLBACK;");
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   if (!database_->Exec("COMMIT;")) {
     database_->Exec("ROLLBACK;");
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   if (sink) {
     sink(static_cast<std::uint64_t>(processed), std::string());
   }
   if (cancel_requested_.load()) {
     Log(LogLevel::kInfo, "library: scan cancelled after commit");
-    return NOPE_MUSIC_ERROR_CANCELLED;
+    return NOPEMUSIC_ERROR_CANCELLED;
   }
 
   const std::string pattern =
@@ -445,17 +445,17 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
                  "WHERE missing = 0 AND last_seen_at < ?1 "
                  "AND path_key LIKE ?2 ESCAPE '\\';");
   if (!mark.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   mark.BindInt64(1, scan_started);
   mark.BindText(2, pattern);
   if (!mark.Execute()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   result.missing = static_cast<std::uint64_t>(database_->Changes());
 
   if (!RefreshAggregates()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
 
   *totals = result;
@@ -464,7 +464,7 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
           ", updated " + std::to_string(result.updated) + ", skipped " +
           std::to_string(result.skipped) + ", missing " +
           std::to_string(result.missing));
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 bool Library::RefreshAggregates() {
@@ -502,22 +502,22 @@ void Library::CancelScan() {
   }
 }
 
-nope_music_status Library::RemoveTrack(std::uint64_t track_id) {
+nopemusic_status Library::RemoveTrack(std::uint64_t track_id) {
   Statement remove(*database_, "DELETE FROM tracks WHERE id = ?1;");
   if (!remove.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   remove.BindInt64(1, static_cast<std::int64_t>(track_id));
   if (!remove.Execute()) {
     Log(LogLevel::kError, "library: remove track failed");
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   if (!RefreshAggregates()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   Log(LogLevel::kInfo,
       "library: removed track " + std::to_string(track_id));
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 std::uint64_t Library::TrackCount() const {
@@ -545,15 +545,15 @@ std::uint64_t Library::ArtistCount() const {
   return static_cast<std::uint64_t>(statement.ColumnInt64(0));
 }
 
-nope_music_status Library::QueryTracks(std::uint64_t offset,
+nopemusic_status Library::QueryTracks(std::uint64_t offset,
                                        std::uint32_t limit,
                                        std::vector<TrackRow>* out) const {
   if (out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   out->clear();
   if (limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   Statement statement(
@@ -563,7 +563,7 @@ nope_music_status Library::QueryTracks(std::uint64_t offset,
       "FROM tracks t LEFT JOIN covers c ON c.id = t.cover_id "
       "WHERE t.missing = 0 ORDER BY t.path_key LIMIT ?1 OFFSET ?2;");
   if (!statement.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   statement.BindInt64(1, static_cast<std::int64_t>(limit));
   statement.BindInt64(2, static_cast<std::int64_t>(offset));
@@ -586,18 +586,18 @@ nope_music_status Library::QueryTracks(std::uint64_t offset,
       break;
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status Library::QueryAlbums(std::uint64_t offset,
+nopemusic_status Library::QueryAlbums(std::uint64_t offset,
                                        std::uint32_t limit,
                                        std::vector<AlbumRow>* out) const {
   if (out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   out->clear();
   if (limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   Statement statement(
@@ -608,7 +608,7 @@ nope_music_status Library::QueryAlbums(std::uint64_t offset,
       "FROM albums a LEFT JOIN covers c ON c.id = a.cover_id "
       "ORDER BY a.name, a.album_artist LIMIT ?1 OFFSET ?2;");
   if (!statement.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   statement.BindInt64(1, static_cast<std::int64_t>(limit));
   statement.BindInt64(2, static_cast<std::int64_t>(offset));
@@ -627,18 +627,18 @@ nope_music_status Library::QueryAlbums(std::uint64_t offset,
       break;
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
-nope_music_status Library::QueryArtists(std::uint64_t offset,
+nopemusic_status Library::QueryArtists(std::uint64_t offset,
                                         std::uint32_t limit,
                                         std::vector<ArtistRow>* out) const {
   if (out == nullptr) {
-    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
   out->clear();
   if (limit == 0) {
-    return NOPE_MUSIC_OK;
+    return NOPEMUSIC_OK;
   }
 
   Statement statement(
@@ -648,7 +648,7 @@ nope_music_status Library::QueryArtists(std::uint64_t offset,
       "AND t.artist = a.name) "
       "FROM artists a ORDER BY a.name LIMIT ?1 OFFSET ?2;");
   if (!statement.valid()) {
-    return NOPE_MUSIC_ERROR_IO;
+    return NOPEMUSIC_ERROR_IO;
   }
   statement.BindInt64(1, static_cast<std::int64_t>(limit));
   statement.BindInt64(2, static_cast<std::int64_t>(offset));
@@ -663,7 +663,7 @@ nope_music_status Library::QueryArtists(std::uint64_t offset,
       break;
     }
   }
-  return NOPE_MUSIC_OK;
+  return NOPEMUSIC_OK;
 }
 
 }  // namespace nope::music

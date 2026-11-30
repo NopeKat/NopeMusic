@@ -42,22 +42,22 @@ class PlayerEngine {
 
   bool has_source() const;
 
-  nope_music_status SetSource(const char* path_utf8);
-  nope_music_status SetQueue(const char* const* paths, std::size_t count);
-  nope_music_status ClearQueue();
+  nopemusic_status SetSource(const char* path_utf8);
+  nopemusic_status SetQueue(const char* const* paths, std::size_t count);
+  nopemusic_status ClearQueue();
 
-  nope_music_status Play();
-  nope_music_status Pause();
-  nope_music_status Stop();
-  nope_music_status Next();
-  nope_music_status Previous();
-  nope_music_status Seek(std::int64_t position_ms);
+  nopemusic_status Play();
+  nopemusic_status Pause();
+  nopemusic_status Stop();
+  nopemusic_status Next();
+  nopemusic_status Previous();
+  nopemusic_status Seek(std::int64_t position_ms);
 
-  nope_music_status SetRepeatMode(int mode);
+  nopemusic_status SetRepeatMode(int mode);
   int repeat_mode() const;
-  nope_music_status SetVolume(int volume);
+  nopemusic_status SetVolume(int volume);
   int volume() const;
-  nope_music_status SetMuted(bool muted);
+  nopemusic_status SetMuted(bool muted);
   bool muted() const;
 
   std::int64_t PositionMs() const;

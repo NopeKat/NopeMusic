@@ -61,7 +61,7 @@ class Library {
   Library(const Library&) = delete;
   Library& operator=(const Library&) = delete;
 
-  static nope_music_status Open(const char* database_path_utf8,
+  static nopemusic_status Open(const char* database_path_utf8,
                                 std::unique_ptr<Library>* out);
 
   // Optional cache directory for extracted cover art. When unset, scanning
@@ -73,19 +73,19 @@ class Library {
 
   void SetScanProgressSink(ScanProgressSink sink);
   void CancelScan();
-  nope_music_status RemoveTrack(std::uint64_t track_id);
+  nopemusic_status RemoveTrack(std::uint64_t track_id);
 
-  nope_music_status Scan(const char* root_utf8, ScanTotals* totals);
+  nopemusic_status Scan(const char* root_utf8, ScanTotals* totals);
 
   std::uint64_t TrackCount() const;
   std::uint64_t AlbumCount() const;
   std::uint64_t ArtistCount() const;
 
-  nope_music_status QueryTracks(std::uint64_t offset, std::uint32_t limit,
+  nopemusic_status QueryTracks(std::uint64_t offset, std::uint32_t limit,
                                 std::vector<TrackRow>* out) const;
-  nope_music_status QueryAlbums(std::uint64_t offset, std::uint32_t limit,
+  nopemusic_status QueryAlbums(std::uint64_t offset, std::uint32_t limit,
                                 std::vector<AlbumRow>* out) const;
-  nope_music_status QueryArtists(std::uint64_t offset, std::uint32_t limit,
+  nopemusic_status QueryArtists(std::uint64_t offset, std::uint32_t limit,
                                  std::vector<ArtistRow>* out) const;
 
  private:

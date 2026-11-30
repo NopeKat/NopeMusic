@@ -14,8 +14,8 @@
       "toolset": "v145,version=14.50.35717",
       "binaryDir": "${sourceDir}/build/windows/x64-vs2026",
       "cacheVariables": {
-        "NOPE_MUSIC_BUILD_TESTS": "ON",
-        "NOPE_MUSIC_WITH_FFMPEG": "ON"
+        "NOPEMUSIC_BUILD_TESTS": "ON",
+        "NOPEMUSIC_WITH_FFMPEG": "ON"
       }
     }
   ],

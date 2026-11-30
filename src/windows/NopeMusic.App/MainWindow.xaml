@@ -39,18 +39,22 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Button x:Name="ScanButton" Click="OnScanClicked" />
+            <Button x:Name="ScanButton"
+                    Click="OnScanClicked"
+                    AutomationProperties.AutomationId="ScanButton" />
 
             <TextBox x:Name="SearchBox"
                      Grid.Column="1"
                      TextChanged="OnSearchTextChanged"
-                     VerticalAlignment="Center" />
+                     VerticalAlignment="Center"
+                     AutomationProperties.AutomationId="SearchBox" />
 
             <StackPanel Grid.Column="2"
                         Orientation="Horizontal"
                         Spacing="12"
                         VerticalAlignment="Center">
                 <TextBlock x:Name="StatusText"
+                           AutomationProperties.AutomationId="StatusText"
                            VerticalAlignment="Center"
                            FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -105,7 +109,8 @@
             <PivotItem x:Name="TracksPage">
                 <ListView x:Name="TrackList"
                           SelectionMode="Single"
-                          DoubleTapped="OnTrackDoubleTapped">
+                          DoubleTapped="OnTrackDoubleTapped"
+                          AutomationProperties.AutomationId="TrackList">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid ColumnSpacing="12" Padding="0,6">
@@ -135,7 +140,8 @@
             <PivotItem x:Name="AlbumsPage">
                 <GridView x:Name="AlbumGrid"
                           IsItemClickEnabled="True"
-                          ItemClick="OnAlbumItemClick">
+                          ItemClick="OnAlbumItemClick"
+                          AutomationProperties.AutomationId="AlbumGrid">
                     <GridView.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Width="160" Spacing="6" Margin="0,0,12,12">
@@ -165,7 +171,8 @@
             <PivotItem x:Name="ArtistsPage">
                 <ListView x:Name="ArtistList"
                           IsItemClickEnabled="True"
-                          ItemClick="OnArtistItemClick">
+                          ItemClick="OnArtistItemClick"
+                          AutomationProperties.AutomationId="ArtistList">
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid ColumnSpacing="12" Padding="0,8">
@@ -207,7 +214,8 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock x:Name="CurrentTitle"
                                FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" />
+                               TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AutomationId="CurrentTitle" />
                     <TextBlock x:Name="CurrentArtist"
                                FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -227,7 +235,8 @@
                                    Grid.Column="1"
                                    VerticalAlignment="Center"
                                    FontSize="12"
-                                   Text="0:00" />
+                                   Text="0:00"
+                                   AutomationProperties.AutomationId="PositionText" />
                         <TextBlock x:Name="DurationText"
                                    Grid.Column="2"
                                    VerticalAlignment="Center"
@@ -243,7 +252,9 @@
                     <Button Click="OnPreviousClicked">
                         <FontIcon Glyph="&#xE892;" />
                     </Button>
-                    <Button x:Name="PlayPauseButton" Click="OnPlayPauseClicked">
+                    <Button x:Name="PlayPauseButton"
+                            Click="OnPlayPauseClicked"
+                            AutomationProperties.AutomationId="PlayPauseButton">
                         <FontIcon Glyph="&#xE768;" />
                     </Button>
                     <Button Click="OnNextClicked">

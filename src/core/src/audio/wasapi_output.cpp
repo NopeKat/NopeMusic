@@ -3,6 +3,8 @@
 #ifdef _WIN32
 
 #include <avrt.h>
+#include <ksmedia.h>
+#include <mmreg.h>
 
 #include <algorithm>
 #include <cstring>
@@ -13,6 +15,24 @@ namespace {
 
 // 200 ms device buffer keeps latency low while leaving room for scheduling.
 constexpr REFERENCE_TIME kBufferDuration100Ns = 2000000;
+
+// The ring buffer stores float32, so only IEEE float mix formats are usable.
+bool IsFloatMixFormat(const WAVEFORMATEX* format) {
+  if (format == nullptr) {
+    return false;
+  }
+  if (format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
+    return true;
+  }
+  if (format->wFormatTag == WAVE_FORMAT_EXTENSIBLE &&
+      format->cbSize >= sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)) {
+    const auto* extended =
+        reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format);
+    return IsEqualGUID(extended->SubFormat, KSDATAFORMAT_SUBTYPE_IEEE_FLOAT) !=
+           0;
+  }
+  return false;
+}
 
 }  // namespace
 
@@ -41,7 +61,7 @@ bool WasapiOutput::Open(const OutputFormat& format) {
     return false;
   }
 
-  if (!ActivateClient()) {
+  if (!ActivateClient() || !IsFloatMixFormat(mix_format_)) {
     Close();
     return false;
   }
@@ -114,6 +134,9 @@ bool WasapiOutput::ActivateClient() {
 void WasapiOutput::Close() {
   Stop();
 
+  if (client_) {
+    client_->Reset();
+  }
   ring_.reset();
   render_.Reset();
   client_.Reset();
@@ -135,10 +158,12 @@ void WasapiOutput::Close() {
   format_ = OutputFormat{};
   buffer_frames_ = 0;
   frame_bytes_ = 0;
+  device_lost_.store(false);
 }
 
 bool WasapiOutput::Start() {
-  if (!client_ || !render_ || !ring_ || running_.load()) {
+  if (!client_ || !render_ || !ring_ || running_.load() ||
+      device_lost_.load()) {
     return false;
   }
   if (FAILED(client_->Start())) {
@@ -157,15 +182,16 @@ void WasapiOutput::Stop() {
   if (thread_.joinable()) {
     thread_.join();
   }
+  // Keep the device buffer intact so a paused stream can resume without
+  // dropping the audio already queued in the driver. Close() resets it.
   if (client_) {
     client_->Stop();
-    client_->Reset();
   }
 }
 
 std::size_t WasapiOutput::Write(const float* interleaved,
                                 std::size_t frame_count) {
-  if (!ring_ || !running_.load()) {
+  if (!ring_ || !running_.load() || device_lost_.load()) {
     return 0;
   }
   return ring_->Write(interleaved, frame_count);
@@ -189,6 +215,7 @@ void WasapiOutput::Run() {
 
     UINT32 padding = 0;
     if (FAILED(client_->GetCurrentPadding(&padding))) {
+      device_lost_.store(true);
       break;
     }
     if (padding >= buffer_frames_) {
@@ -198,6 +225,7 @@ void WasapiOutput::Run() {
     const UINT32 available = buffer_frames_ - padding;
     BYTE* buffer = nullptr;
     if (FAILED(render_->GetBuffer(available, &buffer))) {
+      device_lost_.store(true);
       break;
     }
 

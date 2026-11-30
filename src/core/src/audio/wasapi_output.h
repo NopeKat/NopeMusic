@@ -37,6 +37,8 @@ class WasapiOutput final : public AudioOutput {
   OutputFormat format() const override { return format_; }
   std::uint64_t frames_played() const override { return frames_played_.load(); }
   std::uint64_t underrun_count() const override { return underruns_.load(); }
+  bool device_lost() const override { return device_lost_.load(); }
+  bool is_device() const override { return true; }
 
  private:
   bool ActivateClient();
@@ -57,6 +59,7 @@ class WasapiOutput final : public AudioOutput {
   OutputFormat format_;
   std::atomic<std::uint64_t> frames_played_{0};
   std::atomic<std::uint64_t> underruns_{0};
+  std::atomic<bool> device_lost_{false};
 };
 
 }  // namespace nope::music

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -7,6 +8,13 @@
 #include "status.h"
 
 namespace nope::music {
+
+struct AudioInfo {
+  int sample_rate = 0;
+  int channel_count = 0;
+  std::int64_t duration_ms = 0;
+  std::string codec_name;
+};
 
 struct DecodedAudio {
   std::vector<float> samples;
@@ -16,19 +24,35 @@ struct DecodedAudio {
   std::string codec_name;
 };
 
+// Streaming decoder. Open() reads container and codec parameters only; Read()
+// returns interleaved float32 frames as they are decoded, so playback no longer
+// needs the whole file in memory. The stream is drained (decoder flush plus
+// resampler tail) before Read reports end of stream.
 class AudioDecoder {
  public:
+  struct Impl;
+
   AudioDecoder();
   ~AudioDecoder();
 
   AudioDecoder(const AudioDecoder&) = delete;
   AudioDecoder& operator=(const AudioDecoder&) = delete;
 
-  nope_music_status DecodeFile(const char* path, DecodedAudio* output);
+  nope_music_status Open(const char* path_utf8, AudioInfo* info);
+  // Returns NOPE_MUSIC_OK and sets frames_out to zero at end of stream.
+  // destination must hold max_frames * channel_count floats.
+  nope_music_status Read(float* destination, std::size_t max_frames,
+                         std::size_t* frames_out);
+  nope_music_status Finalize();
+  void Close();
+  bool is_open() const;
+
+  // Convenience wrapper used by tools and tests: opens, drains and closes.
+  nope_music_status DecodeFile(const char* path_utf8, DecodedAudio* output);
+
   const std::string& LastError() const;
 
  private:
-  struct Impl;
   Impl* impl_;
 };
 

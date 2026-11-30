@@ -39,9 +39,63 @@ extern "C" nope_music_status nope_music_player_set_source(
   return player->engine.SetSource(path_utf8);
 }
 
+extern "C" nope_music_status nope_music_player_set_queue(
+    nope_music_player* player, const char* const* paths, size_t count) {
+  if (player == nullptr || paths == nullptr || count == 0) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (player->machine.State() != nope::music::PlaybackState::Stopped) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  return player->engine.SetQueue(paths, count);
+}
+
+extern "C" nope_music_status nope_music_player_clear_queue(
+    nope_music_player* player) {
+  if (player == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (player->machine.State() != nope::music::PlaybackState::Stopped) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  return player->engine.ClearQueue();
+}
+
+extern "C" nope_music_status nope_music_player_next(nope_music_player* player) {
+  if (player == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (!player->engine.has_source()) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  return player->engine.Next();
+}
+
+extern "C" nope_music_status nope_music_player_underrun_count(
+    const nope_music_player* player, uint64_t* out_count) {
+  if (player == nullptr || out_count == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  *out_count = player->engine.underrun_count();
+  return NOPE_MUSIC_OK;
+}
+
+extern "C" nope_music_status nope_music_player_has_device(
+    const nope_music_player* player, int* out_has_device) {
+  if (player == nullptr || out_has_device == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  *out_has_device = player->engine.using_device() ? 1 : 0;
+  return NOPE_MUSIC_OK;
+}
+
 extern "C" nope_music_status nope_music_player_play(nope_music_player* player) {
   if (player == nullptr) {
     return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (player->engine.finished()) {
+    // The queue played out on its own; allow a fresh run from the first track.
+    player->machine.Reset();
   }
   if (!player->machine.CanPlay()) {
     return NOPE_MUSIC_ERROR_INVALID_STATE;
@@ -94,6 +148,9 @@ extern "C" nope_music_status nope_music_player_stop(nope_music_player* player) {
 extern "C" nope_music_playback_state nope_music_player_state(
     const nope_music_player* player) {
   if (player == nullptr) {
+    return NOPE_MUSIC_PLAYBACK_STOPPED;
+  }
+  if (player->engine.has_source() && player->engine.finished()) {
     return NOPE_MUSIC_PLAYBACK_STOPPED;
   }
   switch (player->machine.State()) {

@@ -21,6 +21,8 @@ class NullOutput final : public AudioOutput {
   OutputFormat format() const override { return format_; }
   std::uint64_t frames_played() const override { return frames_played_.load(); }
   std::uint64_t underrun_count() const override { return 0; }
+  bool device_lost() const override { return false; }
+  bool is_device() const override { return false; }
 
   bool is_open() const { return open_.load(); }
 

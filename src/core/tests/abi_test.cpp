@@ -18,7 +18,10 @@
 #endif
 
 NOPE_TEST(version_and_status) {
-  NOPE_CHECK_EQ(nope_music_abi_version(), 4);
+  NOPE_CHECK_EQ(nope_music_abi_version(), 5);
+  NOPE_CHECK(std::strcmp(nope_music_status_message(
+                             NOPE_MUSIC_ERROR_CANCELLED),
+                         "cancelled") == 0);
   NOPE_CHECK_EQ(nope_music_abi_version(), NOPE_MUSIC_ABI_VERSION);
   NOPE_CHECK(std::strcmp(nope_music_version_string(),
                          NOPE_MUSIC_VERSION_STRING) == 0);
@@ -124,6 +127,13 @@ NOPE_TEST(library_lifecycle_and_null_arguments) {
   NOPE_CHECK_EQ(nope_music_library_scan(library, "no-such-directory", &result),
                 NOPE_MUSIC_ERROR_IO);
   NOPE_CHECK_EQ(nope_music_library_set_cache_dir(nullptr, "cache"),
+                NOPE_MUSIC_ERROR_INVALID_ARGUMENT);
+  NOPE_CHECK_EQ(nope_music_library_cancel_scan(nullptr),
+                NOPE_MUSIC_ERROR_INVALID_ARGUMENT);
+  NOPE_CHECK_EQ(nope_music_library_remove_track(nullptr, 1),
+                NOPE_MUSIC_ERROR_INVALID_ARGUMENT);
+  NOPE_CHECK_EQ(nope_music_library_set_scan_progress_callback(
+                    nullptr, nullptr, nullptr),
                 NOPE_MUSIC_ERROR_INVALID_ARGUMENT);
   NOPE_CHECK_EQ(nope_music_library_query_tracks(nullptr, 0, 1, nullptr, 0,
                                                 nullptr),

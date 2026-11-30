@@ -7,8 +7,21 @@
 #include <system_error>
 #include <vector>
 
+#include <atomic>
+
 #include "audio/audio_decoder.h"
+#include "log.h"
 #include "test_support.h"
+
+namespace {
+
+std::atomic<int> g_log_count{0};
+
+void CountLog(int, const char*, void*) {
+  g_log_count.fetch_add(1);
+}
+
+}  // namespace
 
 namespace fs = std::filesystem;
 
@@ -245,6 +258,19 @@ NOPE_TEST(truncated_file_does_not_crash) {
 
   std::error_code error;
   fs::remove(path, error);
+}
+
+NOPE_TEST(reports_decode_errors_to_the_log) {
+  NOPE_CHECK_EQ(nope_music_set_log_callback(&CountLog, nullptr), NOPE_MUSIC_OK);
+  g_log_count.store(0);
+
+  nope::music::AudioDecoder decoder;
+  nope::music::DecodedAudio audio;
+  NOPE_CHECK_EQ(decoder.DecodeFile("missing-for-log.nope", &audio),
+                NOPE_MUSIC_ERROR_IO);
+  NOPE_CHECK(g_log_count.load() > 0);
+
+  NOPE_CHECK_EQ(nope_music_set_log_callback(nullptr, nullptr), NOPE_MUSIC_OK);
 }
 
 int main(int argc, char** argv) {

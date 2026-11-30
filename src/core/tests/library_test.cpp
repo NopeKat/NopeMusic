@@ -1,0 +1,201 @@
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <system_error>
+
+#include "library/library.h"
+#include "test_support.h"
+
+namespace fs = std::filesystem;
+
+#ifndef NOPE_FIXTURE_DIR
+#define NOPE_FIXTURE_DIR ""
+#endif
+
+namespace {
+
+std::string ToUtf8(const fs::path& path) {
+  const std::u8string value = path.u8string();
+  return std::string(reinterpret_cast<const char*>(value.data()),
+                     value.size());
+}
+
+class TempDir {
+ public:
+  TempDir() {
+    std::error_code error;
+    const auto stamp = std::chrono::duration_cast<std::chrono::microseconds>(
+                           std::chrono::steady_clock::now().time_since_epoch())
+                           .count();
+    path_ = fs::temp_directory_path(error) /
+            ("nope-music-library-" + std::to_string(stamp));
+    fs::create_directories(path_, error);
+  }
+
+  ~TempDir() {
+    std::error_code error;
+    fs::remove_all(path_, error);
+  }
+
+  const fs::path& path() const { return path_; }
+
+ private:
+  fs::path path_;
+};
+
+bool CopyFixture(const std::string& name, const fs::path& destination) {
+  std::error_code error;
+  const fs::path source =
+      fs::path(std::u8string(reinterpret_cast<const char8_t*>(NOPE_FIXTURE_DIR))) /
+      name;
+  if (!fs::is_regular_file(source, error) || error) {
+    return false;
+  }
+  fs::copy_file(source, destination, fs::copy_options::overwrite_existing,
+                error);
+  return !error;
+}
+
+}  // namespace
+
+NOPE_TEST(open_creates_empty_library) {
+  TempDir temp;
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+  NOPE_CHECK(library != nullptr);
+  NOPE_CHECK_EQ(library->TrackCount(), 0u);
+}
+
+NOPE_TEST(scan_indexes_audio_files) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  NOPE_CHECK(CopyFixture("sine_1s.wav", root / "tone.wav"));
+  NOPE_CHECK(CopyFixture("sine_1s.flac", root / "tone.flac"));
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals totals;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(totals.added, 2u);
+  NOPE_CHECK_EQ(totals.updated, 0u);
+  NOPE_CHECK_EQ(totals.missing, 0u);
+  NOPE_CHECK_EQ(library->TrackCount(), 2u);
+}
+
+NOPE_TEST(rescan_skips_unchanged_files) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  NOPE_CHECK(CopyFixture("sine_1s.wav", root / "tone.wav"));
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals first;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(first.added, 1u);
+
+  nope::music::ScanTotals second;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(second.added, 0u);
+  NOPE_CHECK_EQ(second.updated, 0u);
+  NOPE_CHECK_EQ(second.skipped, 1u);
+}
+
+NOPE_TEST(detects_size_change) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  NOPE_CHECK(CopyFixture("sine_1s.wav", root / "tone.wav"));
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals first;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+
+  {
+    std::ofstream stream(root / "tone.wav", std::ios::binary | std::ios::app);
+    stream.put('\0');
+  }
+
+  nope::music::ScanTotals second;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(second.updated, 1u);
+  NOPE_CHECK_EQ(library->TrackCount(), 1u);
+}
+
+NOPE_TEST(flags_missing_tracks) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  NOPE_CHECK(CopyFixture("sine_1s.wav", root / "tone.wav"));
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals first;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &first), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(library->TrackCount(), 1u);
+
+  std::error_code error;
+  fs::remove(root / "tone.wav", error);
+  NOPE_CHECK(!error);
+
+  nope::music::ScanTotals second;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &second), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(second.missing, 1u);
+  NOPE_CHECK_EQ(library->TrackCount(), 0u);
+}
+
+NOPE_TEST(rejects_missing_root) {
+  TempDir temp;
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals totals;
+  const fs::path missing = temp.path() / "does-not-exist";
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(missing).c_str(), &totals),
+                NOPE_MUSIC_ERROR_IO);
+}
+
+NOPE_TEST(tolerates_corrupt_audio) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  {
+    std::ofstream stream(root / "broken.mp3", std::ios::binary);
+    stream << "this is not an audio file";
+  }
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPE_MUSIC_OK);
+
+  nope::music::ScanTotals totals;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(totals.added, 1u);
+  NOPE_CHECK_EQ(library->TrackCount(), 1u);
+}
+
+int main(int argc, char** argv) {
+  NOPE_RUN(argc, argv, "library_test");
+}

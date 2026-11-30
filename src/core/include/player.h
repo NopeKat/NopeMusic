@@ -20,6 +20,11 @@ typedef enum nope_music_playback_state {
 nope_music_player* nope_music_player_open(void);
 void nope_music_player_close(nope_music_player* player);
 
+// Loads and decodes a file so the next play() reaches the output device. Only
+// valid while stopped; the call blocks until decoding finishes.
+nope_music_status nope_music_player_set_source(nope_music_player* player,
+                                               const char* path_utf8);
+
 nope_music_status nope_music_player_play(nope_music_player* player);
 nope_music_status nope_music_player_pause(nope_music_player* player);
 nope_music_status nope_music_player_stop(nope_music_player* player);

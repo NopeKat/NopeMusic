@@ -5,7 +5,7 @@
 #define NOPE_MUSIC_VERSION_PATCH 0
 #define NOPE_MUSIC_VERSION_STRING "0.1.0"
 
-#define NOPE_MUSIC_ABI_VERSION 1
+#define NOPE_MUSIC_ABI_VERSION 2
 
 #ifdef __cplusplus
 extern "C" {

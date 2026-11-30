@@ -2,12 +2,14 @@
 
 #include <new>
 
+#include "playback/playback_state.h"
+#include "playback/player_engine.h"
 #include "status.h"
 #include "version.h"
-#include "playback/playback_state.h"
 
 struct nope_music_player {
   nope::music::PlaybackStateMachine machine;
+  nope::music::PlayerEngine engine;
 };
 
 extern "C" int nope_music_abi_version(void) {
@@ -26,25 +28,67 @@ extern "C" void nope_music_player_close(nope_music_player* player) {
   delete player;
 }
 
+extern "C" nope_music_status nope_music_player_set_source(
+    nope_music_player* player, const char* path_utf8) {
+  if (player == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (player->machine.State() != nope::music::PlaybackState::Stopped) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  return player->engine.SetSource(path_utf8);
+}
+
 extern "C" nope_music_status nope_music_player_play(nope_music_player* player) {
   if (player == nullptr) {
     return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
   }
-  return player->machine.Play() ? NOPE_MUSIC_OK : NOPE_MUSIC_ERROR_INVALID_STATE;
+  if (!player->machine.CanPlay()) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  if (player->engine.has_source()) {
+    const nope_music_status status = player->engine.Play();
+    if (status != NOPE_MUSIC_OK) {
+      return status;
+    }
+  }
+  player->machine.Play();
+  return NOPE_MUSIC_OK;
 }
 
 extern "C" nope_music_status nope_music_player_pause(nope_music_player* player) {
   if (player == nullptr) {
     return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
   }
-  return player->machine.Pause() ? NOPE_MUSIC_OK : NOPE_MUSIC_ERROR_INVALID_STATE;
+  if (!player->machine.CanPause()) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  if (player->engine.has_source()) {
+    const nope_music_status status = player->engine.Pause();
+    if (status != NOPE_MUSIC_OK &&
+        status != NOPE_MUSIC_ERROR_INVALID_STATE) {
+      return status;
+    }
+  }
+  player->machine.Pause();
+  return NOPE_MUSIC_OK;
 }
 
 extern "C" nope_music_status nope_music_player_stop(nope_music_player* player) {
   if (player == nullptr) {
     return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
   }
-  return player->machine.Stop() ? NOPE_MUSIC_OK : NOPE_MUSIC_ERROR_INVALID_STATE;
+  if (!player->machine.CanStop()) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+  if (player->engine.has_source()) {
+    const nope_music_status status = player->engine.Stop();
+    if (status != NOPE_MUSIC_OK) {
+      return status;
+    }
+  }
+  player->machine.Stop();
+  return NOPE_MUSIC_OK;
 }
 
 extern "C" nope_music_playback_state nope_music_player_state(

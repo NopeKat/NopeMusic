@@ -2,7 +2,6 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <vector>
 
 #ifdef NOPE_MUSIC_WITH_FFMPEG
 #include "audio/audio_decoder.h"
@@ -10,13 +9,8 @@
 
 #include "player.h"
 #include "status.h"
+#include "util/sha256.h"
 #include "version.h"
-
-#ifdef _WIN32
-#include <windows.h>
-#include <bcrypt.h>
-#pragma comment(lib, "bcrypt.lib")
-#endif
 
 namespace {
 
@@ -28,58 +22,6 @@ void print_usage() {
 #ifdef NOPE_MUSIC_WITH_FFMPEG
   std::printf("  --info <file>    print codec, sample rate, channels, duration\n");
   std::printf("  --pcm <file>     print the SHA-256 of decoded float32 PCM\n");
-#endif
-}
-
-bool sha256_of_bytes(const void* data, std::size_t size, std::string* digest) {
-#ifdef _WIN32
-  BCRYPT_ALG_HANDLE algorithm = nullptr;
-  if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr,
-                                  0) != 0) {
-    return false;
-  }
-
-  DWORD hash_size = 0;
-  DWORD query_size = 0;
-  bool ok = false;
-  do {
-    if (BCryptGetProperty(algorithm, BCRYPT_HASH_LENGTH,
-                          reinterpret_cast<PUCHAR>(&hash_size),
-                          sizeof(hash_size), &query_size, 0) != 0) {
-      break;
-    }
-
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    if (BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0) != 0) {
-      break;
-    }
-
-    ok = BCryptHashData(hash, static_cast<PUCHAR>(const_cast<void*>(data)),
-                        static_cast<ULONG>(size), 0) == 0;
-    if (ok) {
-      std::vector<unsigned char> bytes(hash_size);
-      ok = BCryptFinishHash(hash, bytes.data(), hash_size, 0) == 0;
-      if (ok) {
-        static const char kHex[] = "0123456789abcdef";
-        digest->clear();
-        digest->reserve(bytes.size() * 2);
-        for (unsigned char byte : bytes) {
-          digest->push_back(kHex[byte >> 4]);
-          digest->push_back(kHex[byte & 0x0F]);
-        }
-      }
-    }
-
-    BCryptDestroyHash(hash);
-  } while (false);
-
-  BCryptCloseAlgorithmProvider(algorithm, 0);
-  return ok;
-#else
-  (void)data;
-  (void)size;
-  (void)digest;
-  return false;
 #endif
 }
 
@@ -118,12 +60,9 @@ int run_pcm(const char* path) {
     return 1;
   }
 
-  std::string digest;
-  if (!sha256_of_bytes(audio.samples.data(),
-                       audio.samples.size() * sizeof(float), &digest)) {
-    std::fprintf(stderr, "pcm: sha256 computation failed\n");
-    return 1;
-  }
+  const std::string digest =
+      nope::music::Sha256Hex(audio.samples.data(),
+                             audio.samples.size() * sizeof(float));
 
   std::printf("sha256: %s\n", digest.c_str());
   std::printf("sample_rate: %d\n", audio.sample_rate);

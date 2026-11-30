@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
 
 #include "audio/output.h"
 #include "status.h"
@@ -17,9 +18,19 @@ class AudioOutput;
 using OutputFactory = std::function<std::unique_ptr<AudioOutput>(
     const OutputFormat& format)>;
 
-// Owns the playback resources behind a player handle: the queue, the platform
-// output and the thread that decodes and feeds it. State transitions stay in
-// PlaybackStateMachine; this class only moves audio.
+enum class PlayerEvent {
+  kTrackChanged = 0,
+  kQueueFinished = 1,
+  kDeviceLost = 2,
+  kDeviceReopened = 3,
+  kError = 4
+};
+
+using EventSink = std::function<void(int type, const std::string& message)>;
+
+// Owns the playback resources behind a player handle: the queue and order, the
+// platform output, the producer thread and the event dispatcher. State
+// transitions stay in PlaybackStateMachine; this class only moves audio.
 class PlayerEngine {
  public:
   PlayerEngine();
@@ -39,11 +50,25 @@ class PlayerEngine {
   nope_music_status Pause();
   nope_music_status Stop();
   nope_music_status Next();
+  nope_music_status Previous();
+  nope_music_status Seek(std::int64_t position_ms);
+
+  nope_music_status SetRepeatMode(int mode);
+  int repeat_mode() const;
+  nope_music_status SetVolume(int volume);
+  int volume() const;
+  nope_music_status SetMuted(bool muted);
+  bool muted() const;
+
+  std::int64_t PositionMs() const;
+  std::int64_t DurationMs() const;
 
   // True when the queue reached its end and audio stopped on its own.
   bool finished() const;
   bool using_device() const;
   std::uint64_t underrun_count() const;
+
+  void SetEventSink(EventSink sink);
 
  private:
   struct Impl;

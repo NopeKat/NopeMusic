@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <memory>
 #include <thread>
+#include <vector>
 
 #include "audio/output.h"
 #include "audio/ring_buffer.h"
@@ -32,6 +33,7 @@ class WasapiOutput final : public AudioOutput {
   void Close() override;
   bool Start() override;
   void Stop() override;
+  void Flush() override;
   std::size_t Write(const float* interleaved, std::size_t frame_count) override;
 
   OutputFormat format() const override { return format_; }
@@ -52,6 +54,9 @@ class WasapiOutput final : public AudioOutput {
   HANDLE event_ = nullptr;
   UINT32 buffer_frames_ = 0;
   int frame_bytes_ = 0;
+  bool int16_device_ = false;
+  std::vector<float> read_scratch_;
+  std::vector<std::int16_t> write_scratch_;
   bool com_initialized_ = false;
   std::atomic<bool> running_{false};
   std::thread thread_;

@@ -16,6 +16,7 @@ class NullOutput final : public AudioOutput {
   void Close() override;
   bool Start() override;
   void Stop() override;
+  void Flush() override {}
   std::size_t Write(const float* interleaved, std::size_t frame_count) override;
 
   OutputFormat format() const override { return format_; }

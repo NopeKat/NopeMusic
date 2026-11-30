@@ -47,6 +47,10 @@ class AudioDecoder {
   void Close();
   bool is_open() const;
 
+  // Repositions the stream. Samples decoded before the target are dropped, so
+  // the next Read starts within one frame of position_ms.
+  nope_music_status Seek(std::int64_t position_ms);
+
   // Convenience wrapper used by tools and tests: opens, drains and closes.
   nope_music_status DecodeFile(const char* path_utf8, DecodedAudio* output);
 

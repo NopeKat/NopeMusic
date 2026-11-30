@@ -50,6 +50,7 @@ struct AudioDecoder::Impl {
   bool decoder_done = false;
   bool resampler_flushed = false;
   int idle_drain_attempts = 0;
+  std::int64_t seek_target_ms = -1;
 
   int resampler_input_rate = 0;
   int resampler_input_channels = 0;
@@ -190,6 +191,47 @@ bool AppendFrame(AudioDecoder::Impl* impl) {
     return false;
   }
   impl->pending.resize(offset + static_cast<std::size_t>(converted) * channels);
+
+  if (impl->seek_target_ms >= 0) {
+    std::int64_t frame_start_ms = -1;
+    if (frame->best_effort_timestamp != AV_NOPTS_VALUE) {
+      frame_start_ms = av_rescale_q(
+          frame->best_effort_timestamp,
+          impl->format->streams[impl->stream_index]->time_base,
+          AVRational{1, 1000});
+    }
+    const std::int64_t frame_ms =
+        impl->sample_rate > 0
+            ? static_cast<std::int64_t>(frame->nb_samples) * 1000 /
+                  impl->sample_rate
+            : 0;
+
+    int drop_frames = 0;
+    if (frame_start_ms >= 0) {
+      if (frame_start_ms + frame_ms <= impl->seek_target_ms) {
+        drop_frames = converted;
+      } else if (frame_start_ms < impl->seek_target_ms) {
+        const std::int64_t delta = impl->seek_target_ms - frame_start_ms;
+        const std::int64_t leading = delta * impl->sample_rate / 1000;
+        drop_frames = leading > converted ? converted
+                                          : static_cast<int>(leading);
+      }
+      if (frame_start_ms + frame_ms > impl->seek_target_ms) {
+        impl->seek_target_ms = -1;
+      }
+    } else {
+      // No timestamp to compare against; accept this frame as the landing one.
+      impl->seek_target_ms = -1;
+    }
+
+    if (drop_frames > 0) {
+      const auto begin = impl->pending.begin() +
+                         static_cast<std::ptrdiff_t>(offset);
+      impl->pending.erase(
+          begin,
+          begin + static_cast<std::ptrdiff_t>(drop_frames * channels));
+    }
+  }
   return true;
 }
 
@@ -452,6 +494,51 @@ nope_music_status AudioDecoder::Finalize() {
   return NOPE_MUSIC_OK;
 }
 
+nope_music_status AudioDecoder::Seek(std::int64_t position_ms) {
+  if (!is_open()) {
+    return NOPE_MUSIC_ERROR_INVALID_STATE;
+  }
+
+  if (position_ms < 0) {
+    position_ms = 0;
+  }
+  if (impl_->duration_ms > 0 && position_ms > impl_->duration_ms) {
+    position_ms = impl_->duration_ms;
+  }
+
+  const AVStream* stream = impl_->format->streams[impl_->stream_index];
+  const std::int64_t timestamp =
+      av_rescale_q(position_ms, AVRational{1, 1000}, stream->time_base);
+  if (av_seek_frame(impl_->format, impl_->stream_index, timestamp,
+                    AVSEEK_FLAG_BACKWARD) < 0) {
+    impl_->SetError("seek failed");
+    return NOPE_MUSIC_ERROR_IO;
+  }
+
+  avcodec_flush_buffers(impl_->codec);
+  if (impl_->resampler != nullptr) {
+    // Drop the resampler tail: it belongs to audio before the target and must
+    // not leak into the new position.
+    swr_free(&impl_->resampler);
+  }
+  impl_->resampler_input_rate = 0;
+  impl_->resampler_input_channels = 0;
+  impl_->resampler_input_format = -1;
+
+  impl_->pending.clear();
+  impl_->pending_offset_frames = 0;
+  impl_->input_eof = false;
+  impl_->flush_sent = false;
+  impl_->decoder_done = false;
+  impl_->resampler_flushed = false;
+  impl_->idle_drain_attempts = 0;
+  if (impl_->packet != nullptr) {
+    av_packet_unref(impl_->packet);
+  }
+  impl_->seek_target_ms = position_ms;
+  return NOPE_MUSIC_OK;
+}
+
 void AudioDecoder::Close() {
   if (impl_->resampler != nullptr) {
     swr_free(&impl_->resampler);
@@ -484,6 +571,7 @@ void AudioDecoder::Close() {
   impl_->resampler_input_rate = 0;
   impl_->resampler_input_channels = 0;
   impl_->resampler_input_format = -1;
+  impl_->seek_target_ms = -1;
 }
 
 nope_music_status AudioDecoder::DecodeFile(const char* path,

@@ -1,13 +1,13 @@
 #pragma once
 
 // Application version: x.y.z.n
-// x.y.z follows semantic versioning; n is the iteration counter, not a
-// release channel. Channels are a release property and are not encoded here.
+// x.y.z follows semantic versioning; n is the release channel:
+// 0 nightly / 1 alpha / 2 beta / 3 stable / 4 lts.
 // All four segments are currently reset to 0.
 #define NOPEMUSIC_VERSION_MAJOR 0
 #define NOPEMUSIC_VERSION_MINOR 0
 #define NOPEMUSIC_VERSION_PATCH 0
-#define NOPEMUSIC_VERSION_ITERATION 0
+#define NOPEMUSIC_VERSION_CHANNEL 0
 #define NOPEMUSIC_VERSION_STRING "0.0.0.0"
 
 // ABI version: x.y.z.n

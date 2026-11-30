@@ -17,6 +17,12 @@ target_include_directories(nope_music_sha256_test
   PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
 add_test(NAME sha256 COMMAND nope_music_sha256_test)
 
+add_executable(nope_music_sample_convert_test sample_convert_test.cpp)
+target_link_libraries(nope_music_sample_convert_test PRIVATE nope_music_core)
+target_include_directories(nope_music_sample_convert_test
+  PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
+add_test(NAME sample_convert COMMAND nope_music_sample_convert_test)
+
 add_executable(nope_music_ring_buffer_test ring_buffer_test.cpp)
 target_link_libraries(nope_music_ring_buffer_test PRIVATE nope_music_core)
 target_include_directories(nope_music_ring_buffer_test

@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <atomic>
+#include <thread>
 #include <vector>
 
 #include "audio/ring_buffer.h"
@@ -72,6 +75,61 @@ NOPE_TEST(clear_resets_usage) {
   buffer.Clear();
   NOPE_CHECK_EQ(buffer.AvailableToRead(), std::size_t{0});
   NOPE_CHECK_EQ(buffer.AvailableToWrite(), std::size_t{4});
+}
+
+NOPE_TEST(concurrent_producer_consumer_keeps_order) {
+  constexpr int kFrames = 20000;
+  nope::music::RingBuffer buffer(64, 1);
+  std::atomic<bool> failed{false};
+  std::atomic<int> received{0};
+
+  std::thread consumer([&]() {
+    std::vector<float> chunk(17);
+    while (received.load() < kFrames && !failed.load()) {
+      const int remaining = kFrames - received.load();
+      const std::size_t want =
+          static_cast<std::size_t>(remaining) < chunk.size()
+              ? static_cast<std::size_t>(remaining)
+              : chunk.size();
+      const std::size_t got = buffer.Read(chunk.data(), want);
+      for (std::size_t i = 0; i < got; ++i) {
+        const int expected = received.load() + static_cast<int>(i);
+        if (chunk[i] != static_cast<float>(expected)) {
+          failed.store(true);
+          break;
+        }
+      }
+      received.fetch_add(static_cast<int>(got));
+      if (got == 0) {
+        std::this_thread::yield();
+      }
+    }
+  });
+
+  std::thread producer([&]() {
+    int written = 0;
+    std::vector<float> chunk(13);
+    while (written < kFrames && !failed.load()) {
+      const int remaining = kFrames - written;
+      const std::size_t want =
+          static_cast<std::size_t>(remaining) < chunk.size()
+              ? static_cast<std::size_t>(remaining)
+              : chunk.size();
+      for (std::size_t i = 0; i < want; ++i) {
+        chunk[i] = static_cast<float>(written + static_cast<int>(i));
+      }
+      written += static_cast<int>(buffer.Write(chunk.data(), want));
+      if (written < kFrames) {
+        std::this_thread::yield();
+      }
+    }
+  });
+
+  producer.join();
+  consumer.join();
+
+  NOPE_CHECK(!failed.load());
+  NOPE_CHECK_EQ(received.load(), kFrames);
 }
 
 int main(int argc, char** argv) {

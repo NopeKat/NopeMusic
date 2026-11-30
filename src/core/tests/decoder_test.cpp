@@ -167,6 +167,67 @@ NOPE_TEST(seek_clamps_out_of_range) {
   decoder.Close();
 }
 
+NOPE_TEST(seek_to_zero_matches_the_start) {
+  const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
+  nope::music::AudioDecoder decoder;
+  nope::music::DecodedAudio full;
+  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &full), NOPE_MUSIC_OK);
+
+  nope::music::AudioInfo info;
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Seek(0), NOPE_MUSIC_OK);
+
+  std::vector<float> buffer(
+      128 * static_cast<std::size_t>(info.channel_count), 0.0f);
+  std::size_t frames = 0;
+  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 128, &frames), NOPE_MUSIC_OK);
+  decoder.Close();
+
+  NOPE_CHECK(frames > 0);
+  bool matched = true;
+  for (std::size_t i = 0; matched && i < buffer.size(); ++i) {
+    matched = std::fabs(buffer[i] - full.samples[i]) < 1e-3f;
+  }
+  NOPE_CHECK(matched);
+}
+
+NOPE_TEST(read_with_zero_capacity_is_a_noop) {
+  const std::string path = ToUtf8(FixturePath("sine_1s.wav"));
+  nope::music::AudioDecoder decoder;
+  nope::music::AudioInfo info;
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+
+  std::size_t frames = 123;
+  NOPE_CHECK_EQ(decoder.Read(nullptr, 0, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(frames, std::size_t{0});
+
+  std::vector<float> buffer(
+      64 * static_cast<std::size_t>(info.channel_count), 0.0f);
+  NOPE_CHECK_EQ(decoder.Read(buffer.data(), 64, &frames), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(frames, std::size_t{64});
+  decoder.Close();
+}
+
+NOPE_TEST(finalize_is_idempotent) {
+  const std::string path = ToUtf8(FixturePath("sine_1s.flac"));
+  nope::music::AudioDecoder decoder;
+  nope::music::AudioInfo info;
+  NOPE_CHECK_EQ(decoder.Open(path.c_str(), &info), NOPE_MUSIC_OK);
+
+  std::vector<float> buffer(
+      4096 * static_cast<std::size_t>(info.channel_count), 0.0f);
+  while (true) {
+    std::size_t frames = 0;
+    NOPE_CHECK_EQ(decoder.Read(buffer.data(), 4096, &frames), NOPE_MUSIC_OK);
+    if (frames == 0) {
+      break;
+    }
+  }
+  NOPE_CHECK_EQ(decoder.Finalize(), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(decoder.Finalize(), NOPE_MUSIC_OK);
+  decoder.Close();
+}
+
 NOPE_TEST(truncated_file_does_not_crash) {
   const fs::path source = FixturePath("sine_1s.mp3");
   std::ifstream stream(source, std::ios::binary);

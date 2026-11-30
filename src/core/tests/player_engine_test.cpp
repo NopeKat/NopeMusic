@@ -133,11 +133,15 @@ class FakeOutput final : public nope::music::AudioOutput {
 
 class Harness {
  public:
-  explicit Harness(std::uint64_t lose_after_first = 0)
-      : engine([this, lose_after_first](
+  explicit Harness(std::uint64_t lose_after_first = 0,
+                   bool fail_reopen = false)
+      : engine([this, lose_after_first, fail_reopen](
                    const nope::music::OutputFormat& format)
                    -> std::unique_ptr<nope::music::AudioOutput> {
           const bool first = !created_.exchange(true);
+          if (!first && fail_reopen) {
+            return nullptr;
+          }
           auto fake = std::make_unique<FakeOutput>(
               format, first ? lose_after_first : 0);
           fake->Open(format);
@@ -449,6 +453,71 @@ NOPE_TEST(shuffle_plays_every_track_once) {
 
   NOPE_CHECK_EQ(harness.first()->sample_count(),
                 DecodeSamples(track).size() * 3);
+}
+
+NOPE_TEST(mute_silences_output) {
+  const std::string track = Fixture("sine_1s.flac");
+  const char* paths[] = {track.c_str()};
+
+  Harness harness;
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.SetMuted(true), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK(WaitFinished(harness.engine));
+  harness.engine.Stop();
+
+  const std::vector<float> actual = harness.first()->samples();
+  NOPE_CHECK_EQ(actual.size(), DecodeSamples(track).size());
+  bool silent = true;
+  for (std::size_t i = 0; silent && i < actual.size(); ++i) {
+    silent = std::fabs(actual[i]) < 1e-9f;
+  }
+  NOPE_CHECK(silent);
+}
+
+NOPE_TEST(seek_clamps_to_duration) {
+  const std::string track = Fixture("sine_1s.flac");
+  const char* paths[] = {track.c_str()};
+
+  Harness harness;
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK(WaitForPosition(harness.engine, 1));
+
+  NOPE_CHECK_EQ(harness.engine.Seek(999999), NOPE_MUSIC_OK);
+  NOPE_CHECK(WaitForPosition(harness.engine,
+                             harness.engine.DurationMs()));
+  NOPE_CHECK(harness.engine.PositionMs() <= harness.engine.DurationMs());
+  harness.engine.Stop();
+}
+
+NOPE_TEST(device_reopen_failure_reports_error) {
+  const std::string track = Fixture("sine_1s.flac");
+  const char* paths[] = {track.c_str()};
+
+  Harness harness(4096, true);
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK(WaitFinished(harness.engine, 5000));
+  harness.engine.Stop();
+
+  const std::vector<int> events = harness.events();
+  NOPE_CHECK(std::find(events.begin(), events.end(), 2) != events.end());
+  NOPE_CHECK(std::find(events.begin(), events.end(), 4) != events.end());
+}
+
+NOPE_TEST(error_event_on_unreadable_track) {
+  const std::string missing = Fixture("no-such-file.flac");
+  const char* paths[] = {missing.c_str()};
+
+  Harness harness;
+  NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPE_MUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPE_MUSIC_OK);
+  NOPE_CHECK(WaitFinished(harness.engine, 5000));
+  harness.engine.Stop();
+
+  const std::vector<int> events = harness.events();
+  NOPE_CHECK(std::find(events.begin(), events.end(), 4) != events.end());
 }
 
 NOPE_TEST(dispatches_events_off_the_caller_thread) {

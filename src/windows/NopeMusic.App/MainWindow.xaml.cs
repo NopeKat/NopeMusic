@@ -25,6 +25,7 @@ namespace NopeMusic.App;
 public sealed partial class MainWindow : Window
 {
     private const int PlayingState = 1;
+    private const string ExpectedAbi = "0.0.0.0";
 
     private readonly App _app;
     private readonly SettingsService _settings;
@@ -115,10 +116,11 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         ApplyPlayerSettings();
 
-        if (NativeMethods.AbiVersion() != 5)
+        if (NativeMethods.AbiVersionString() != ExpectedAbi)
         {
             StatusText.Text = _localization.T(
-                "status_abi_mismatch", NativeMethods.AbiVersion(), 5);
+                "status_abi_mismatch", NativeMethods.AbiVersionString(),
+                ExpectedAbi);
             ScanButton.IsEnabled = false;
         }
         else if (_app.StartupError is not null)
@@ -212,7 +214,7 @@ public sealed partial class MainWindow : Window
         ThemeLabel.Text = _localization.T("theme");
         LanguageLabel.Text = _localization.T("language");
         AppInfo.Text =
-            $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersion()}";
+            $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersionString()}";
 
         RebuildCombo(ThemeCombo, new[]
         {

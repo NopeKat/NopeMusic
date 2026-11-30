@@ -26,7 +26,11 @@ struct nope_music_player {
 };
 
 extern "C" int nope_music_abi_version(void) {
-  return NOPE_MUSIC_ABI_VERSION;
+  return NOPE_MUSIC_ABI_VERSION_ITERATION;
+}
+
+extern "C" const char* nope_music_abi_version_string(void) {
+  return NOPE_MUSIC_ABI_VERSION_STRING;
 }
 
 extern "C" const char* nope_music_version_string(void) {

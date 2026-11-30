@@ -18,11 +18,13 @@
 #endif
 
 NOPE_TEST(version_and_status) {
-  NOPE_CHECK_EQ(nope_music_abi_version(), 5);
+  NOPE_CHECK_EQ(nope_music_abi_version(), 0);
   NOPE_CHECK(std::strcmp(nope_music_status_message(
                              NOPE_MUSIC_ERROR_CANCELLED),
                          "cancelled") == 0);
-  NOPE_CHECK_EQ(nope_music_abi_version(), NOPE_MUSIC_ABI_VERSION);
+  NOPE_CHECK_EQ(nope_music_abi_version(), NOPE_MUSIC_ABI_VERSION_ITERATION);
+  NOPE_CHECK(std::strcmp(nope_music_abi_version_string(),
+                         NOPE_MUSIC_ABI_VERSION_STRING) == 0);
   NOPE_CHECK(std::strcmp(nope_music_version_string(),
                          NOPE_MUSIC_VERSION_STRING) == 0);
   NOPE_CHECK(std::strcmp(nope_music_status_message(NOPE_MUSIC_OK), "ok") == 0);

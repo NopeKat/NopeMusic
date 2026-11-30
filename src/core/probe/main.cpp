@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
 
   if (std::strcmp(argv[1], "version") == 0) {
     std::printf("version: %s\n", NOPE_MUSIC_VERSION_STRING);
-    std::printf("abi: %d\n", nope_music_abi_version());
+    std::printf("abi: %s\n", nope_music_abi_version_string());
     return 0;
   }
 

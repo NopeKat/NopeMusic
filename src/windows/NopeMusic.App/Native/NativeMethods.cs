@@ -13,6 +13,17 @@ internal static unsafe partial class NativeMethods
 
     // The core returns a pointer to static storage, so marshal it by hand
     // instead of letting the interop layer guess at ownership.
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_abi_version_string")]
+    private static partial IntPtr AbiVersionStringPointer();
+
+    internal static string AbiVersionString()
+    {
+        var pointer = AbiVersionStringPointer();
+        return pointer == IntPtr.Zero
+            ? string.Empty
+            : Marshal.PtrToStringUTF8(pointer) ?? string.Empty;
+    }
+
     [LibraryImport(LibraryName, EntryPoint = "nope_music_version_string")]
     private static partial IntPtr VersionStringPointer();
 

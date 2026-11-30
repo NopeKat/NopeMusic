@@ -31,6 +31,58 @@ int LeadingInt(const std::string& value) {
   return std::atoi(value.c_str());
 }
 
+std::string ExtensionForCodec(AVCodecID codec_id) {
+  switch (codec_id) {
+    case AV_CODEC_ID_MJPEG:
+      return ".jpg";
+    case AV_CODEC_ID_PNG:
+      return ".png";
+    case AV_CODEC_ID_WEBP:
+      return ".webp";
+    case AV_CODEC_ID_BMP:
+      return ".bmp";
+    case AV_CODEC_ID_GIF:
+      return ".gif";
+    default:
+      return ".bin";
+  }
+}
+
+void ReadAttachedPicture(AVFormatContext* format, CoverArt* cover) {
+  for (unsigned int i = 0; i < format->nb_streams; ++i) {
+    const AVStream* stream = format->streams[i];
+    if ((stream->disposition & AV_DISPOSITION_ATTACHED_PIC) == 0) {
+      continue;
+    }
+    const AVPacket& packet = stream->attached_pic;
+    if (packet.data == nullptr || packet.size <= 0) {
+      continue;
+    }
+
+    cover->data.assign(packet.data, packet.data + packet.size);
+    cover->extension = ExtensionForCodec(stream->codecpar->codec_id);
+
+    const AVCodec* decoder = avcodec_find_decoder(stream->codecpar->codec_id);
+    if (decoder != nullptr) {
+      AVCodecContext* context = avcodec_alloc_context3(decoder);
+      if (context != nullptr) {
+        if (avcodec_open2(context, decoder, nullptr) >= 0 &&
+            avcodec_send_packet(context, &packet) >= 0) {
+          AVFrame* frame = av_frame_alloc();
+          if (frame != nullptr &&
+              avcodec_receive_frame(context, frame) >= 0) {
+            cover->width = frame->width;
+            cover->height = frame->height;
+          }
+          av_frame_free(&frame);
+        }
+        avcodec_free_context(&context);
+      }
+    }
+    return;
+  }
+}
+
 }  // namespace
 
 bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
@@ -85,7 +137,9 @@ bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
     }
     metadata.year = LeadingInt(date);
 
-    *out = metadata;
+    ReadAttachedPicture(format, &metadata.cover);
+
+    *out = std::move(metadata);
     ok = true;
   } while (false);
 

@@ -47,12 +47,14 @@ class Statement {
   bool valid() const { return statement_ != nullptr; }
   void BindText(int index, const std::string& value);
   void BindInt64(int index, std::int64_t value);
+  void BindNull(int index);
   // Returns true when a row is available, false on completion or error.
   bool Step();
   // Runs a statement that returns no rows; true only on SQLITE_DONE.
   bool Execute();
   std::int64_t ColumnInt64(int index) const;
   std::string ColumnText(int index) const;
+  bool ColumnIsNull(int index) const;
   void Reset();
   const std::string& last_error() const { return last_error_; }
 

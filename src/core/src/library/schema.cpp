@@ -8,7 +8,7 @@ namespace nope::music {
 
 namespace {
 
-constexpr int kSchemaVersion = 1;
+constexpr int kSchemaVersion = 2;
 
 const char* kSchemaSql = R"sql(
 CREATE TABLE IF NOT EXISTS meta (
@@ -79,6 +79,11 @@ CREATE TABLE IF NOT EXISTS scan_roots (
   enabled INTEGER NOT NULL DEFAULT 1,
   last_scan_at INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_covers_hash ON covers(hash);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_artists_name ON artists(name);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_albums_name_artist
+  ON albums(name, album_artist);
 )sql";
 
 }  // namespace
@@ -113,6 +118,18 @@ nope_music_status InitializeSchema(Database& database) {
 
   if (version > kSchemaVersion) {
     return NOPE_MUSIC_ERROR_INTERNAL;
+  }
+  if (version < kSchemaVersion) {
+    Statement update(
+        database,
+        "UPDATE meta SET value = ?1 WHERE key = 'schema_version';");
+    if (!update.valid()) {
+      return NOPE_MUSIC_ERROR_IO;
+    }
+    update.BindText(1, std::to_string(kSchemaVersion));
+    if (!update.Execute()) {
+      return NOPE_MUSIC_ERROR_IO;
+    }
   }
   return NOPE_MUSIC_OK;
 }

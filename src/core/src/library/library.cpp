@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <system_error>
 
@@ -12,6 +13,7 @@
 #include "library/path_key.h"
 #include "library/schema.h"
 #include "storage/database.h"
+#include "util/sha256.h"
 
 namespace fs = std::filesystem;
 
@@ -43,10 +45,14 @@ std::int64_t FileMtimeMillis(const fs::path& path, std::error_code& error) {
   if (error) {
     return 0;
   }
-  const auto converted = std::chrono::time_point_cast<std::chrono::milliseconds>(
-      time - fs::file_time_type::clock::now() +
-      std::chrono::system_clock::now());
-  return converted.time_since_epoch().count();
+  // clock_cast is deterministic across processes; deriving the offset from two
+  // now() calls makes the same file report different milliseconds per run and
+  // defeats the size+mtime skip.
+  const auto system_time =
+      std::chrono::clock_cast<std::chrono::system_clock>(time);
+  return std::chrono::duration_cast<std::chrono::milliseconds>(
+             system_time.time_since_epoch())
+      .count();
 }
 
 bool IsAudioFile(const fs::path& path) {
@@ -78,6 +84,43 @@ std::string EscapeLike(const std::string& value) {
   return escaped;
 }
 
+bool WriteFileAtomically(const std::string& directory,
+                         const std::string& file_name,
+                         const std::vector<std::uint8_t>& data) {
+  std::error_code error;
+  const fs::path target =
+      fs::path(ToU8String(directory.c_str())) / ToU8String(file_name.c_str());
+  if (fs::exists(target, error) && !error) {
+    return true;
+  }
+
+  fs::path temporary = target;
+  temporary += ".tmp";
+  {
+    std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
+    if (!stream) {
+      return false;
+    }
+    stream.write(reinterpret_cast<const char*>(data.data()),
+                 static_cast<std::streamsize>(data.size()));
+    if (!stream) {
+      return false;
+    }
+  }
+
+  fs::rename(temporary, target, error);
+  if (error) {
+    fs::remove(target, error);
+    error.clear();
+    fs::rename(temporary, target, error);
+    if (error) {
+      fs::remove(temporary, error);
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 Library::Library(std::unique_ptr<Database> database)
@@ -106,6 +149,29 @@ nope_music_status Library::Open(const char* database_path_utf8,
   return NOPE_MUSIC_OK;
 }
 
+void Library::SetCacheDir(const char* cache_dir_utf8) {
+  if (cache_dir_utf8 == nullptr || cache_dir_utf8[0] == '\0') {
+    cache_dir_.clear();
+    return;
+  }
+  std::error_code error;
+  const fs::path directory(ToU8String(cache_dir_utf8));
+  fs::create_directories(directory, error);
+  cache_dir_ = ToUtf8(directory);
+}
+
+std::string Library::CoverPath(const std::string& file_name) const {
+  if (file_name.empty() || cache_dir_.empty()) {
+    return std::string();
+  }
+  std::string result = cache_dir_;
+  if (result.back() != '/' && result.back() != '\\') {
+    result += '/';
+  }
+  result += file_name;
+  return result;
+}
+
 nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   if (root_utf8 == nullptr || totals == nullptr || root_utf8[0] == '\0') {
     return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
@@ -125,26 +191,40 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   const std::int64_t scan_started = NowMillis();
   ScanTotals result;
 
-  Statement select(*database_,
-                   "SELECT size, mtime, missing FROM tracks WHERE path_key = ?1;");
+  Statement select(
+      *database_,
+      "SELECT size, mtime, missing, cover_id FROM tracks WHERE path_key = ?1;");
   Statement touch(*database_,
                   "UPDATE tracks SET last_seen_at = ?1 WHERE path_key = ?2;");
   Statement revive(*database_,
                    "UPDATE tracks SET last_seen_at = ?1, missing = 0 "
                    "WHERE path_key = ?2;");
+  Statement update_cover(*database_,
+                         "UPDATE tracks SET cover_id = ?1, last_seen_at = ?2 "
+                         "WHERE path_key = ?3;");
+  Statement cover_insert(
+      *database_,
+      "INSERT INTO covers(hash, width, height, file) VALUES(?1, ?2, ?3, ?4) "
+      "ON CONFLICT(hash) DO UPDATE SET width = excluded.width, "
+      "height = excluded.height, file = excluded.file;");
+  Statement cover_select(*database_,
+                         "SELECT id FROM covers WHERE hash = ?1;");
   Statement upsert(
       *database_,
       "INSERT INTO tracks(path_key, size, mtime, duration_ms, codec, title, "
-      "artist, album, track_no, disc_no, year, missing, last_seen_at) "
-      "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 0, ?12) "
+      "artist, album, track_no, disc_no, year, cover_id, missing, "
+      "last_seen_at) "
+      "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13) "
       "ON CONFLICT(path_key) DO UPDATE SET "
       "size = excluded.size, mtime = excluded.mtime, "
       "duration_ms = excluded.duration_ms, codec = excluded.codec, "
       "title = excluded.title, artist = excluded.artist, "
       "album = excluded.album, track_no = excluded.track_no, "
       "disc_no = excluded.disc_no, year = excluded.year, "
-      "missing = 0, last_seen_at = excluded.last_seen_at;");
+      "cover_id = excluded.cover_id, missing = 0, "
+      "last_seen_at = excluded.last_seen_at;");
   if (!select.valid() || !touch.valid() || !revive.valid() ||
+      !update_cover.valid() || !cover_insert.valid() || !cover_select.valid() ||
       !upsert.valid()) {
     return NOPE_MUSIC_ERROR_IO;
   }
@@ -173,7 +253,8 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       continue;
     }
 
-    const std::string path_key = NormalizePathKey(ToUtf8(entry.path()));
+    const std::string path_utf8 = ToUtf8(entry.path());
+    const std::string path_key = NormalizePathKey(path_utf8);
     if (path_key.empty()) {
       continue;
     }
@@ -194,10 +275,12 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
     std::int64_t previous_size = 0;
     std::int64_t previous_mtime = 0;
     bool was_missing = false;
+    bool cover_checked = false;
     if (exists) {
       previous_size = select.ColumnInt64(0);
       previous_mtime = select.ColumnInt64(1);
       was_missing = select.ColumnInt64(2) != 0;
+      cover_checked = !select.ColumnIsNull(3);
     }
     select.Reset();
 
@@ -205,11 +288,43 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
         exists && previous_size == static_cast<std::int64_t>(size) &&
         previous_mtime == mtime;
 
-    if (unchanged && !was_missing) {
+    if (unchanged && !was_missing && cover_checked) {
       touch.BindInt64(1, scan_started);
       touch.BindText(2, path_key);
       failed = !touch.Execute();
       touch.Reset();
+      ++result.skipped;
+    } else if (unchanged && !was_missing) {
+      // Backfill cover art for libraries scanned before covers were supported.
+      std::uint64_t cover_id = 0;
+      TrackMetadata metadata;
+      if (!cache_dir_.empty() &&
+          ReadTrackMetadata(path_utf8.c_str(), &metadata) &&
+          !metadata.cover.data.empty()) {
+        const std::string hash = Sha256Hex(metadata.cover.data.data(),
+                                           metadata.cover.data.size());
+        const std::string file_name = hash + metadata.cover.extension;
+        if (WriteFileAtomically(cache_dir_, file_name, metadata.cover.data)) {
+          cover_insert.BindText(1, hash);
+          cover_insert.BindInt64(2, metadata.cover.width);
+          cover_insert.BindInt64(3, metadata.cover.height);
+          cover_insert.BindText(4, file_name);
+          const bool inserted = cover_insert.Execute();
+          cover_insert.Reset();
+          if (inserted) {
+            cover_select.BindText(1, hash);
+            if (cover_select.Step()) {
+              cover_id = static_cast<std::uint64_t>(cover_select.ColumnInt64(0));
+            }
+            cover_select.Reset();
+          }
+        }
+      }
+      update_cover.BindInt64(1, static_cast<std::int64_t>(cover_id));
+      update_cover.BindInt64(2, scan_started);
+      update_cover.BindText(3, path_key);
+      failed = !update_cover.Execute();
+      update_cover.Reset();
       ++result.skipped;
     } else if (unchanged) {
       revive.BindInt64(1, scan_started);
@@ -219,9 +334,32 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       ++result.updated;
     } else {
       TrackMetadata metadata;
-      if (!ReadTrackMetadata(ToUtf8(entry.path()).c_str(), &metadata)) {
+      if (!ReadTrackMetadata(path_utf8.c_str(), &metadata)) {
         metadata = TrackMetadata{};
       }
+
+      std::uint64_t cover_id = 0;
+      if (!metadata.cover.data.empty() && !cache_dir_.empty()) {
+        const std::string hash = Sha256Hex(metadata.cover.data.data(),
+                                           metadata.cover.data.size());
+        const std::string file_name = hash + metadata.cover.extension;
+        if (WriteFileAtomically(cache_dir_, file_name, metadata.cover.data)) {
+          cover_insert.BindText(1, hash);
+          cover_insert.BindInt64(2, metadata.cover.width);
+          cover_insert.BindInt64(3, metadata.cover.height);
+          cover_insert.BindText(4, file_name);
+          const bool inserted = cover_insert.Execute();
+          cover_insert.Reset();
+          if (inserted) {
+            cover_select.BindText(1, hash);
+            if (cover_select.Step()) {
+              cover_id = static_cast<std::uint64_t>(cover_select.ColumnInt64(0));
+            }
+            cover_select.Reset();
+          }
+        }
+      }
+
       upsert.BindText(1, path_key);
       upsert.BindInt64(2, static_cast<std::int64_t>(size));
       upsert.BindInt64(3, mtime);
@@ -233,7 +371,12 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       upsert.BindInt64(9, metadata.track_no);
       upsert.BindInt64(10, metadata.disc_no);
       upsert.BindInt64(11, metadata.year);
-      upsert.BindInt64(12, scan_started);
+      if (cover_id == 0) {
+        upsert.BindNull(12);
+      } else {
+        upsert.BindInt64(12, static_cast<std::int64_t>(cover_id));
+      }
+      upsert.BindInt64(13, scan_started);
       failed = !upsert.Execute();
       upsert.Reset();
       if (exists) {
@@ -282,6 +425,30 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   }
   result.missing = static_cast<std::uint64_t>(database_->Changes());
 
+  if (!database_->Exec(
+          "INSERT INTO artists(name) "
+          "SELECT DISTINCT artist FROM tracks "
+          "WHERE missing = 0 AND artist <> '' "
+          "ON CONFLICT(name) DO NOTHING;") ||
+      !database_->Exec(
+          "INSERT INTO albums(name, album_artist, year, cover_id) "
+          "SELECT album, artist, MAX(year), MAX(cover_id) FROM tracks "
+          "WHERE missing = 0 AND album <> '' "
+          "GROUP BY album, artist "
+          "ON CONFLICT(name, album_artist) DO UPDATE SET "
+          "year = excluded.year, "
+          "cover_id = COALESCE(excluded.cover_id, albums.cover_id);") ||
+      !database_->Exec(
+          "DELETE FROM artists WHERE name NOT IN "
+          "(SELECT DISTINCT artist FROM tracks "
+          "WHERE missing = 0 AND artist <> '');") ||
+      !database_->Exec(
+          "DELETE FROM albums WHERE NOT EXISTS "
+          "(SELECT 1 FROM tracks t WHERE t.missing = 0 "
+          "AND t.album = albums.name AND t.artist = albums.album_artist);")) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+
   *totals = result;
   return NOPE_MUSIC_OK;
 }
@@ -293,6 +460,143 @@ std::uint64_t Library::TrackCount() const {
     return 0;
   }
   return static_cast<std::uint64_t>(statement.ColumnInt64(0));
+}
+
+std::uint64_t Library::AlbumCount() const {
+  Statement statement(*database_, "SELECT COUNT(*) FROM albums;");
+  if (!statement.valid() || !statement.Step()) {
+    return 0;
+  }
+  return static_cast<std::uint64_t>(statement.ColumnInt64(0));
+}
+
+std::uint64_t Library::ArtistCount() const {
+  Statement statement(*database_, "SELECT COUNT(*) FROM artists;");
+  if (!statement.valid() || !statement.Step()) {
+    return 0;
+  }
+  return static_cast<std::uint64_t>(statement.ColumnInt64(0));
+}
+
+nope_music_status Library::QueryTracks(std::uint64_t offset,
+                                       std::uint32_t limit,
+                                       std::vector<TrackRow>* out) const {
+  if (out == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  out->clear();
+  if (limit == 0) {
+    return NOPE_MUSIC_OK;
+  }
+
+  Statement statement(
+      *database_,
+      "SELECT t.id, t.duration_ms, t.track_no, t.disc_no, t.year, "
+      "t.title, t.artist, t.album, t.path_key, t.cover_id, c.file "
+      "FROM tracks t LEFT JOIN covers c ON c.id = t.cover_id "
+      "WHERE t.missing = 0 ORDER BY t.path_key LIMIT ?1 OFFSET ?2;");
+  if (!statement.valid()) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  statement.BindInt64(1, static_cast<std::int64_t>(limit));
+  statement.BindInt64(2, static_cast<std::int64_t>(offset));
+
+  while (statement.Step()) {
+    TrackRow row;
+    row.id = static_cast<std::uint64_t>(statement.ColumnInt64(0));
+    row.duration_ms = statement.ColumnInt64(1);
+    row.track_no = static_cast<int>(statement.ColumnInt64(2));
+    row.disc_no = static_cast<int>(statement.ColumnInt64(3));
+    row.year = static_cast<int>(statement.ColumnInt64(4));
+    row.title = statement.ColumnText(5);
+    row.artist = statement.ColumnText(6);
+    row.album = statement.ColumnText(7);
+    row.path = statement.ColumnText(8);
+    row.cover_id = static_cast<std::uint64_t>(statement.ColumnInt64(9));
+    row.cover_file = CoverPath(statement.ColumnText(10));
+    out->push_back(std::move(row));
+    if (out->size() >= limit) {
+      break;
+    }
+  }
+  return NOPE_MUSIC_OK;
+}
+
+nope_music_status Library::QueryAlbums(std::uint64_t offset,
+                                       std::uint32_t limit,
+                                       std::vector<AlbumRow>* out) const {
+  if (out == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  out->clear();
+  if (limit == 0) {
+    return NOPE_MUSIC_OK;
+  }
+
+  Statement statement(
+      *database_,
+      "SELECT a.id, a.name, a.album_artist, a.year, a.cover_id, c.file, "
+      "(SELECT COUNT(*) FROM tracks t WHERE t.missing = 0 "
+      "AND t.album = a.name AND t.artist = a.album_artist) "
+      "FROM albums a LEFT JOIN covers c ON c.id = a.cover_id "
+      "ORDER BY a.name, a.album_artist LIMIT ?1 OFFSET ?2;");
+  if (!statement.valid()) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  statement.BindInt64(1, static_cast<std::int64_t>(limit));
+  statement.BindInt64(2, static_cast<std::int64_t>(offset));
+
+  while (statement.Step()) {
+    AlbumRow row;
+    row.id = static_cast<std::uint64_t>(statement.ColumnInt64(0));
+    row.name = statement.ColumnText(1);
+    row.album_artist = statement.ColumnText(2);
+    row.year = statement.ColumnInt64(3);
+    row.cover_id = static_cast<std::uint64_t>(statement.ColumnInt64(4));
+    row.cover_file = CoverPath(statement.ColumnText(5));
+    row.track_count = static_cast<std::uint64_t>(statement.ColumnInt64(6));
+    out->push_back(std::move(row));
+    if (out->size() >= limit) {
+      break;
+    }
+  }
+  return NOPE_MUSIC_OK;
+}
+
+nope_music_status Library::QueryArtists(std::uint64_t offset,
+                                        std::uint32_t limit,
+                                        std::vector<ArtistRow>* out) const {
+  if (out == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  out->clear();
+  if (limit == 0) {
+    return NOPE_MUSIC_OK;
+  }
+
+  Statement statement(
+      *database_,
+      "SELECT a.id, a.name, "
+      "(SELECT COUNT(*) FROM tracks t WHERE t.missing = 0 "
+      "AND t.artist = a.name) "
+      "FROM artists a ORDER BY a.name LIMIT ?1 OFFSET ?2;");
+  if (!statement.valid()) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  statement.BindInt64(1, static_cast<std::int64_t>(limit));
+  statement.BindInt64(2, static_cast<std::int64_t>(offset));
+
+  while (statement.Step()) {
+    ArtistRow row;
+    row.id = static_cast<std::uint64_t>(statement.ColumnInt64(0));
+    row.name = statement.ColumnText(1);
+    row.track_count = static_cast<std::uint64_t>(statement.ColumnInt64(2));
+    out->push_back(std::move(row));
+    if (out->size() >= limit) {
+      break;
+    }
+  }
+  return NOPE_MUSIC_OK;
 }
 
 }  // namespace nope::music

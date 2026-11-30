@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "status.h"
 
@@ -15,6 +16,36 @@ struct ScanTotals {
   std::uint64_t updated = 0;
   std::uint64_t skipped = 0;
   std::uint64_t missing = 0;
+};
+
+struct TrackRow {
+  std::uint64_t id = 0;
+  std::int64_t duration_ms = 0;
+  int track_no = 0;
+  int disc_no = 0;
+  int year = 0;
+  std::uint64_t cover_id = 0;
+  std::string title;
+  std::string artist;
+  std::string album;
+  std::string path;
+  std::string cover_file;
+};
+
+struct AlbumRow {
+  std::uint64_t id = 0;
+  std::int64_t year = 0;
+  std::uint64_t cover_id = 0;
+  std::uint64_t track_count = 0;
+  std::string name;
+  std::string album_artist;
+  std::string cover_file;
+};
+
+struct ArtistRow {
+  std::uint64_t id = 0;
+  std::uint64_t track_count = 0;
+  std::string name;
 };
 
 // SQLite-backed media library. Scan() is synchronous and runs the increments
@@ -30,13 +61,30 @@ class Library {
   static nope_music_status Open(const char* database_path_utf8,
                                 std::unique_ptr<Library>* out);
 
+  // Optional cache directory for extracted cover art. When unset, scanning
+  // still indexes tracks but leaves cover_id empty.
+  void SetCacheDir(const char* cache_dir_utf8);
+
   nope_music_status Scan(const char* root_utf8, ScanTotals* totals);
+
   std::uint64_t TrackCount() const;
+  std::uint64_t AlbumCount() const;
+  std::uint64_t ArtistCount() const;
+
+  nope_music_status QueryTracks(std::uint64_t offset, std::uint32_t limit,
+                                std::vector<TrackRow>* out) const;
+  nope_music_status QueryAlbums(std::uint64_t offset, std::uint32_t limit,
+                                std::vector<AlbumRow>* out) const;
+  nope_music_status QueryArtists(std::uint64_t offset, std::uint32_t limit,
+                                 std::vector<ArtistRow>* out) const;
 
  private:
   explicit Library(std::unique_ptr<Database> database);
 
+  std::string CoverPath(const std::string& file_name) const;
+
   std::unique_ptr<Database> database_;
+  std::string cache_dir_;
 };
 
 }  // namespace nope::music

@@ -94,6 +94,12 @@ void Statement::BindInt64(int index, std::int64_t value) {
   }
 }
 
+void Statement::BindNull(int index) {
+  if (statement_ != nullptr) {
+    sqlite3_bind_null(statement_, index);
+  }
+}
+
 bool Statement::Step() {
   if (statement_ == nullptr) {
     return false;
@@ -122,6 +128,11 @@ bool Statement::Execute() {
 
 std::int64_t Statement::ColumnInt64(int index) const {
   return statement_ != nullptr ? sqlite3_column_int64(statement_, index) : 0;
+}
+
+bool Statement::ColumnIsNull(int index) const {
+  return statement_ == nullptr ||
+         sqlite3_column_type(statement_, index) == SQLITE_NULL;
 }
 
 std::string Statement::ColumnText(int index) const {

@@ -6,9 +6,20 @@ target_include_directories(nope_music_shared
     $<INSTALL_INTERFACE:include>
 )
 
-# Pinned SQLite amalgamation, fetched by tools/deps/fetch-deps.ps1.
+# Pinned SQLite amalgamation, fetched by tools/deps/fetch-deps.ps1. The
+# version comes from the lock file so it has a single source of truth.
+set(NOPE_MUSIC_SQLITE_LOCK
+  "${PROJECT_SOURCE_DIR}/tools/deps/sqlite.lock.json")
+if(NOT EXISTS "${NOPE_MUSIC_SQLITE_LOCK}")
+  message(FATAL_ERROR
+    "SQLite lock file not found at ${NOPE_MUSIC_SQLITE_LOCK}.")
+endif()
+file(READ "${NOPE_MUSIC_SQLITE_LOCK}" NOPE_MUSIC_SQLITE_LOCK_JSON)
+string(JSON NOPE_MUSIC_SQLITE_ASSET GET "${NOPE_MUSIC_SQLITE_LOCK_JSON}" asset)
+string(REGEX REPLACE "\\.zip$" "" NOPE_MUSIC_SQLITE_DIR_NAME
+  "${NOPE_MUSIC_SQLITE_ASSET}")
 set(NOPE_MUSIC_SQLITE_DIR
-  "${PROJECT_SOURCE_DIR}/.deps/src/sqlite-amalgamation-3500400")
+  "${PROJECT_SOURCE_DIR}/.deps/src/${NOPE_MUSIC_SQLITE_DIR_NAME}")
 if(NOT EXISTS "${NOPE_MUSIC_SQLITE_DIR}/sqlite3.c")
   message(FATAL_ERROR
     "SQLite amalgamation not found at ${NOPE_MUSIC_SQLITE_DIR}. "

@@ -1,0 +1,10 @@
+add_executable(nope_music_state_machine_test state_machine_test.cpp)
+target_link_libraries(nope_music_state_machine_test PRIVATE nope_music_core)
+target_include_directories(nope_music_state_machine_test
+  PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
+
+add_executable(nope_music_abi_test abi_test.cpp)
+target_link_libraries(nope_music_abi_test PRIVATE nope_music_core)
+
+add_test(NAME state_machine COMMAND nope_music_state_machine_test)
+add_test(NAME abi COMMAND nope_music_abi_test)

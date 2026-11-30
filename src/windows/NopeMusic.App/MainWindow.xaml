@@ -64,6 +64,15 @@
                            VerticalAlignment="Center"
                            FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ProgressBar x:Name="ScanProgress"
+                             Width="100"
+                             IsIndeterminate="True"
+                             Visibility="Collapsed"
+                             VerticalAlignment="Center" />
+                <Button x:Name="CancelScanButton"
+                        Click="OnCancelScanClicked"
+                        Visibility="Collapsed"
+                        AutomationProperties.AutomationId="CancelScanButton" />
             </StackPanel>
 
             <StackPanel Grid.Column="3"
@@ -108,9 +117,20 @@
         <Pivot Grid.Row="1" x:Name="MainPivot">
             <PivotItem x:Name="TracksPage">
                 <ListView x:Name="TrackList"
-                          SelectionMode="Single"
+                          SelectionMode="Extended"
                           DoubleTapped="OnTrackDoubleTapped"
+                          KeyDown="OnTrackListKeyDown"
                           AutomationProperties.AutomationId="TrackList">
+                    <ListView.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem x:Name="PlaySelectedMenuItem"
+                                            Click="OnPlaySelectedClicked" />
+                            <MenuFlyoutItem x:Name="RevealMenuItem"
+                                            Click="OnRevealSelectedClicked" />
+                            <MenuFlyoutItem x:Name="RemoveMenuItem"
+                                            Click="OnRemoveSelectedClicked" />
+                        </MenuFlyout>
+                    </ListView.ContextFlyout>
                     <ListView.ItemTemplate>
                         <DataTemplate>
                             <Grid ColumnSpacing="12" Padding="0,6">

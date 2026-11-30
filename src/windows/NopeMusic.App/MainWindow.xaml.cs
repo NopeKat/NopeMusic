@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -52,6 +53,7 @@ public sealed partial class MainWindow : Window
     // Slider values before the constructor body runs.
     private bool _suppressUi = true;
     private bool _scanning;
+    private bool _scanVisible;
     private bool _pendingRescan;
     private bool _ready;
     private bool _prepared;
@@ -72,6 +74,10 @@ public sealed partial class MainWindow : Window
 
         _monitor = new FolderMonitorService(DispatcherQueue);
         _monitor.Changed += OnFolderChanged;
+        if (_library is not null)
+        {
+            _library.ScanProgress += OnScanProgress;
+        }
 
         _timer = DispatcherQueue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(250);
@@ -109,9 +115,16 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         ApplyPlayerSettings();
 
-        if (_app.StartupError is not null)
+        if (NativeMethods.AbiVersion() != 5)
+        {
+            StatusText.Text = _localization.T(
+                "status_abi_mismatch", NativeMethods.AbiVersion(), 5);
+            ScanButton.IsEnabled = false;
+        }
+        else if (_app.StartupError is not null)
         {
             StatusText.Text = _localization.T("status_init_failed", _app.StartupError);
+            _app.Log?.Error("shell: " + _app.StartupError);
             ScanButton.IsEnabled = false;
         }
         else
@@ -189,6 +202,10 @@ public sealed partial class MainWindow : Window
         AlbumsPage.Header = _localization.T("albums");
         ArtistsPage.Header = _localization.T("artists");
         ClearFilterButton.Content = _localization.T("clear_filter");
+        CancelScanButton.Content = _localization.T("cancel_scan");
+        PlaySelectedMenuItem.Text = _localization.T("play_selected");
+        RevealMenuItem.Text = _localization.T("reveal_in_explorer");
+        RemoveMenuItem.Text = _localization.T("remove_from_library");
         ToolTipService.SetToolTip(SettingsButton, _localization.T("settings"));
         ToolTipService.SetToolTip(MiniButton, _localization.T("mini_player"));
         ToolTipService.SetToolTip(PlayPauseButton, _localization.T("play_pause"));
@@ -399,11 +416,14 @@ public sealed partial class MainWindow : Window
         }
 
         _scanning = true;
+        _scanVisible = !silent;
         _monitor.Pause();
         if (!silent)
         {
             ScanButton.IsEnabled = false;
             StatusText.Text = _localization.T("status_scanning");
+            ScanProgress.Visibility = Visibility.Visible;
+            CancelScanButton.Visibility = Visibility.Visible;
         }
 
         try
@@ -416,15 +436,26 @@ public sealed partial class MainWindow : Window
             StatusText.Text = _localization.T(
                 "status_scan_done", result.Added, result.Updated,
                 result.Skipped, result.Missing);
+            _app.Log?.Info(
+                $"shell: scan done added={result.Added} updated={result.Updated} skipped={result.Skipped} missing={result.Missing}");
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText.Text = _localization.T("status_scan_cancelled");
+            _app.Log?.Info("shell: scan cancelled by user");
         }
         catch (Exception exception)
         {
             StatusText.Text = _localization.T("status_scan_failed", exception.Message);
+            _app.Log?.Error("shell: scan failed: " + exception);
         }
         finally
         {
             _scanning = false;
+            _scanVisible = false;
             ScanButton.IsEnabled = true;
+            ScanProgress.Visibility = Visibility.Collapsed;
+            CancelScanButton.Visibility = Visibility.Collapsed;
             _monitor.Resume();
             if (_pendingRescan)
             {
@@ -432,6 +463,27 @@ public sealed partial class MainWindow : Window
                 await ScanRootAsync(root, silent: true);
             }
         }
+    }
+
+    private void OnScanProgress(ulong scanned, string currentPath)
+    {
+        if (!_scanVisible)
+        {
+            return;
+        }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_scanVisible)
+            {
+                StatusText.Text = _localization.T("status_scanning_count", scanned);
+            }
+        });
+    }
+
+    private void OnCancelScanClicked(object sender, RoutedEventArgs e)
+    {
+        _library?.CancelScan();
+        _app.Log?.Info("shell: cancel scan requested");
     }
 
     private void OnFolderChanged()
@@ -514,6 +566,14 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
+
+        var selected = SelectedTracks();
+        if (selected.Count > 1)
+        {
+            PlayTracks(selected);
+            return;
+        }
+
         var paths = _visibleTracks
             .Where(item => !string.IsNullOrEmpty(item.Path))
             .Select(item => item.Path)
@@ -530,6 +590,119 @@ public sealed partial class MainWindow : Window
         catch (Exception exception)
         {
             StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _app.Log?.Error("shell: play failed: " + exception.Message);
+        }
+    }
+
+    private List<TrackItem> SelectedTracks()
+    {
+        var selected = new List<TrackItem>();
+        foreach (var item in TrackList.SelectedItems)
+        {
+            if (item is TrackItem track)
+            {
+                selected.Add(track);
+            }
+        }
+        if (selected.Count == 0 && TrackList.SelectedItem is TrackItem single)
+        {
+            selected.Add(single);
+        }
+        return selected;
+    }
+
+    private void PlayTracks(IReadOnlyList<TrackItem> tracks)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+        var paths = tracks
+            .Where(track => !string.IsNullOrEmpty(track.Path))
+            .Select(track => track.Path)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            _player.PlayQueue(paths, 0);
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _app.Log?.Error("shell: play failed: " + exception.Message);
+        }
+    }
+
+    private void OnPlaySelectedClicked(object sender, RoutedEventArgs e) =>
+        PlayTracks(SelectedTracks());
+
+    private void OnRevealSelectedClicked(object sender, RoutedEventArgs e)
+    {
+        var track = SelectedTracks().FirstOrDefault();
+        if (track is null || string.IsNullOrEmpty(track.Path))
+        {
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe",
+                                               $"/select,\"{track.Path}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            _app.Log?.Error("shell: reveal failed: " + exception.Message);
+        }
+    }
+
+    private void OnRemoveSelectedClicked(object sender, RoutedEventArgs e) =>
+        RemoveTracks(SelectedTracks());
+
+    private void OnTrackListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            PlayTracks(SelectedTracks());
+        }
+        else if (e.Key == Windows.System.VirtualKey.Delete)
+        {
+            e.Handled = true;
+            RemoveTracks(SelectedTracks());
+        }
+    }
+
+    private void RemoveTracks(IReadOnlyList<TrackItem> tracks)
+    {
+        if (_library is null || tracks.Count == 0)
+        {
+            return;
+        }
+        var removed = 0;
+        foreach (var track in tracks)
+        {
+            try
+            {
+                _library.RemoveTrack(track.Id);
+                ++removed;
+            }
+            catch (Exception exception)
+            {
+                StatusText.Text = _localization.T("status_remove_failed",
+                                                  exception.Message);
+                _app.Log?.Error("shell: remove failed: " + exception.Message);
+                break;
+            }
+        }
+        if (removed > 0)
+        {
+            StatusText.Text = _localization.T("status_removed", removed);
+            _ = LoadViewsAsync();
         }
     }
 
@@ -568,8 +741,11 @@ public sealed partial class MainWindow : Window
     private void OnDeviceReopened() =>
         StatusText.Text = _localization.T("status_device_reopened");
 
-    private void OnPlayerFailed(string message) =>
+    private void OnPlayerFailed(string message)
+    {
         StatusText.Text = _localization.T("status_play_failed", message);
+        _app.Log?.Error("player: " + message);
+    }
 
     private void OnTimerTick(DispatcherQueueTimer sender, object args)
     {
@@ -880,6 +1056,10 @@ public sealed partial class MainWindow : Window
             _player.DeviceLost -= OnDeviceLost;
             _player.DeviceReopened -= OnDeviceReopened;
             _player.Failed -= OnPlayerFailed;
+        }
+        if (_library is not null)
+        {
+            _library.ScanProgress -= OnScanProgress;
         }
     }
 }

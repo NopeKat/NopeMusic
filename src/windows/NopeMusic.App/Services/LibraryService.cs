@@ -9,13 +9,14 @@ using NopeMusic.App.Native;
 
 namespace NopeMusic.App.Services;
 
-public sealed class LibraryService : IDisposable
+public sealed class LibraryService : IDisposable, ScanProgressRelay
 {
     private const uint PageSize = 500;
 
     // The native library handle is single-threaded; every call goes through
     // this gate so scans, page loads and shutdown cannot overlap.
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly GCHandle _relayHandle;
     private IntPtr _library;
 
     public LibraryService()
@@ -31,6 +32,42 @@ public sealed class LibraryService : IDisposable
         ThrowIfFailed(status, "打开媒体库");
         status = NativeMethods.LibrarySetCacheDir(_library, CacheDirectory);
         ThrowIfFailed(status, "设置封面缓存目录");
+
+        _relayHandle = GCHandle.Alloc(this);
+        NativeMethods.LibrarySetScanProgressCallback(
+            _library, GCHandle.ToIntPtr(_relayHandle));
+    }
+
+    public event Action<ulong, string>? ScanProgress;
+
+    public void ForwardScan(ulong scanned, IntPtr path)
+    {
+        var current = path == IntPtr.Zero
+            ? string.Empty
+            : Marshal.PtrToStringUTF8(path) ?? string.Empty;
+        ScanProgress?.Invoke(scanned, current);
+    }
+
+    public void CancelScan()
+    {
+        if (_library != IntPtr.Zero)
+        {
+            NativeMethods.LibraryCancelScan(_library);
+        }
+    }
+
+    public void RemoveTrack(ulong trackId)
+    {
+        _gate.Wait();
+        try
+        {
+            var status = NativeMethods.LibraryRemoveTrack(_library, trackId);
+            ThrowIfFailed(status, "从媒体库移除");
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public string RootDirectory { get; }
@@ -46,6 +83,10 @@ public sealed class LibraryService : IDisposable
             {
                 var status = NativeMethods.LibraryScan(_library, rootPath,
                                                        out var result);
+                if (status == 7)
+                {
+                    throw new OperationCanceledException("scan cancelled");
+                }
                 ThrowIfFailed(status, "扫描媒体库");
                 return result;
             }
@@ -241,6 +282,7 @@ public sealed class LibraryService : IDisposable
         {
             if (_library != IntPtr.Zero)
             {
+                NativeMethods.LibraryClearScanProgressCallback(_library);
                 NativeMethods.LibraryClose(_library);
                 _library = IntPtr.Zero;
             }
@@ -248,6 +290,10 @@ public sealed class LibraryService : IDisposable
         finally
         {
             _gate.Release();
+        }
+        if (_relayHandle.IsAllocated)
+        {
+            _relayHandle.Free();
         }
         _gate.Dispose();
     }

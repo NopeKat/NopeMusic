@@ -225,6 +225,74 @@ internal static unsafe partial class NativeMethods
         public fixed byte Name[256];
     }
 
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_cancel_scan")]
+    internal static partial int LibraryCancelScan(IntPtr library);
+
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_remove_track")]
+    internal static partial int LibraryRemoveTrack(IntPtr library, ulong trackId);
+
+    [LibraryImport(LibraryName,
+        EntryPoint = "nope_music_library_set_scan_progress_callback")]
+    private static partial int LibrarySetScanProgressCallbackRaw(
+        IntPtr library, IntPtr callback, IntPtr userData);
+
+    internal static int LibrarySetScanProgressCallback(IntPtr library,
+                                                      IntPtr userData)
+    {
+        var callback =
+            (IntPtr)(delegate* unmanaged[Cdecl]<ulong, IntPtr, IntPtr, void>)
+                &OnScanProgress;
+        return LibrarySetScanProgressCallbackRaw(library, callback, userData);
+    }
+
+    internal static void LibraryClearScanProgressCallback(IntPtr library)
+    {
+        LibrarySetScanProgressCallbackRaw(library, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void OnScanProgress(ulong scanned, IntPtr path,
+                                       IntPtr userData)
+    {
+        if (userData == IntPtr.Zero)
+        {
+            return;
+        }
+        if (GCHandle.FromIntPtr(userData).Target is ScanProgressRelay relay)
+        {
+            relay.ForwardScan(scanned, path);
+        }
+    }
+
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_set_log_callback")]
+    private static partial int SetLogCallbackRaw(IntPtr callback,
+                                                 IntPtr userData);
+
+    internal static int SetLogCallback(IntPtr userData)
+    {
+        var callback =
+            (IntPtr)(delegate* unmanaged[Cdecl]<int, IntPtr, IntPtr, void>)
+                &OnLogMessage;
+        return SetLogCallbackRaw(callback, userData);
+    }
+
+    internal static void ClearLogCallback() =>
+        SetLogCallbackRaw(IntPtr.Zero, IntPtr.Zero);
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static void OnLogMessage(int level, IntPtr message,
+                                     IntPtr userData)
+    {
+        if (userData == IntPtr.Zero)
+        {
+            return;
+        }
+        if (GCHandle.FromIntPtr(userData).Target is LogRelay relay)
+        {
+            relay.Forward(level, message);
+        }
+    }
+
     [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_albums")]
     internal static partial int LibraryQueryAlbums(IntPtr library, ulong offset,
                                                    uint limit,
@@ -245,6 +313,16 @@ internal static unsafe partial class NativeMethods
 internal interface PlayerEventRelay
 {
     void Forward(int type, IntPtr message);
+}
+
+internal interface ScanProgressRelay
+{
+    void ForwardScan(ulong scanned, IntPtr path);
+}
+
+internal interface LogRelay
+{
+    void Forward(int level, IntPtr message);
 }
 
 [StructLayout(LayoutKind.Sequential)]

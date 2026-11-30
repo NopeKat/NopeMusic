@@ -19,7 +19,13 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        UnhandledException += (_, args) =>
+            Log?.Error("unhandled: " + args.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            Log?.Error("domain unhandled: " + args.ExceptionObject);
     }
+
+    public LogService? Log { get; private set; }
 
     public SettingsService Settings { get; private set; } = null!;
 
@@ -53,6 +59,8 @@ public partial class App : Application
         }
         StartActivationServer();
 
+        Log = new LogService();
+        Log.Info("app started");
         Settings = SettingsService.Load();
         LocalizationService.Instance.SetLanguage(Settings.Current.Language, notify: false);
         try
@@ -66,6 +74,7 @@ public partial class App : Application
         catch (Exception exception)
         {
             StartupError = exception.Message;
+            Log.Error("startup failed: " + exception);
         }
 
         Main = new MainWindow(this);
@@ -215,6 +224,7 @@ public partial class App : Application
             return;
         }
         Exiting = true;
+        Log?.Info("app exiting");
         _pipeCancellation?.Cancel();
         _pipeCancellation = null;
 
@@ -234,6 +244,9 @@ public partial class App : Application
 
         Main?.Close();
         Main = null;
+
+        Log?.Dispose();
+        Log = null;
         Exit();
     }
 }

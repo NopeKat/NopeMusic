@@ -21,6 +21,16 @@
 #define NOPEMUSIC_ABI_VERSION_ITERATION 0
 #define NOPEMUSIC_ABI_VERSION_STRING "0.0.0.0"
 
+// Plugin version: x.y.z.n
+// Reserved ahead of the P2 plugin system. The first three segments track the
+// application version; the fourth is the plugin iteration counter. The plugin
+// interface and compatibility rules are defined when the system is enabled.
+#define NOPEMUSIC_PLUGIN_VERSION_MAJOR 0
+#define NOPEMUSIC_PLUGIN_VERSION_MINOR 0
+#define NOPEMUSIC_PLUGIN_VERSION_PATCH 0
+#define NOPEMUSIC_PLUGIN_VERSION_ITERATION 0
+#define NOPEMUSIC_PLUGIN_VERSION_STRING "0.0.0.0"
+
 #ifdef __cplusplus
 extern "C" {
 #endif

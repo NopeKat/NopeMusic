@@ -27,6 +27,11 @@ NOPE_TEST(version_and_status) {
                          NOPEMUSIC_ABI_VERSION_STRING) == 0);
   NOPE_CHECK(std::strcmp(nopemusic_version_string(),
                          NOPEMUSIC_VERSION_STRING) == 0);
+  NOPE_CHECK_EQ(NOPEMUSIC_PLUGIN_VERSION_MAJOR, 0);
+  NOPE_CHECK_EQ(NOPEMUSIC_PLUGIN_VERSION_MINOR, 0);
+  NOPE_CHECK_EQ(NOPEMUSIC_PLUGIN_VERSION_PATCH, 0);
+  NOPE_CHECK_EQ(NOPEMUSIC_PLUGIN_VERSION_ITERATION, 0);
+  NOPE_CHECK(std::strcmp(NOPEMUSIC_PLUGIN_VERSION_STRING, "0.0.0.0") == 0);
   NOPE_CHECK(std::strcmp(nopemusic_status_message(NOPEMUSIC_OK), "ok") == 0);
   NOPE_CHECK(std::strcmp(nopemusic_status_message(
                              NOPEMUSIC_ERROR_INVALID_STATE),

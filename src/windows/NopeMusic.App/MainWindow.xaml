@@ -7,29 +7,154 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="32" RowSpacing="16">
+    <Grid Padding="16" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0"
-                   Text="NopeMusic"
-                   FontSize="32"
-                   FontWeight="SemiBold" />
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ScanButton"
+                    Content="选择文件夹并扫描"
+                    Click="OnScanClicked" />
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        Spacing="16"
+                        VerticalAlignment="Center">
+                <TextBlock x:Name="StatusText"
+                           Text="正在加载…"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CountText"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </StackPanel>
+        </Grid>
 
-        <TextBlock Grid.Row="1"
-                   Text="本地优先的跨平台音乐播放器"
-                   FontSize="16"
-                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        <ListView Grid.Row="1"
+                  x:Name="TrackList"
+                  SelectionMode="Single"
+                  DoubleTapped="OnTrackDoubleTapped">
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid ColumnSpacing="12" Padding="0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="{Binding DisplayTitle}"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding DisplaySubtitle}"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding DurationText}"
+                                   VerticalAlignment="Center"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12">
-            <TextBlock Text="核心版本:" VerticalAlignment="Center" />
-            <TextBlock x:Name="VersionText"
-                       Text="加载中…"
-                       VerticalAlignment="Center"
-                       FontWeight="SemiBold" />
-        </StackPanel>
+        <Border Grid.Row="2"
+                Padding="12"
+                CornerRadius="8"
+                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Width="64"
+                        Height="64"
+                        CornerRadius="4"
+                        Background="{ThemeResource ControlFillColorDefaultBrush}">
+                    <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                </Border>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                    <TextBlock x:Name="CurrentTitle"
+                               Text="未在播放"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="CurrentArtist"
+                               FontSize="12"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Slider x:Name="PositionSlider"
+                                Grid.Column="0"
+                                Minimum="0"
+                                Maximum="1"
+                                ValueChanged="OnPositionChanged" />
+                        <TextBlock x:Name="PositionText"
+                                   Grid.Column="1"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Text="0:00" />
+                        <TextBlock x:Name="DurationText"
+                                   Grid.Column="2"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Text="0:00" />
+                    </Grid>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="4"
+                            VerticalAlignment="Center">
+                    <Button Click="OnPreviousClicked" ToolTipService.ToolTip="上一首">
+                        <FontIcon Glyph="&#xE892;" />
+                    </Button>
+                    <Button x:Name="PlayPauseButton"
+                            Click="OnPlayPauseClicked"
+                            ToolTipService.ToolTip="播放或暂停">
+                        <FontIcon Glyph="&#xE768;" />
+                    </Button>
+                    <Button Click="OnNextClicked" ToolTipService.ToolTip="下一首">
+                        <FontIcon Glyph="&#xE893;" />
+                    </Button>
+                    <Button Click="OnStopClicked" ToolTipService.ToolTip="停止">
+                        <FontIcon Glyph="&#xE71A;" />
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Grid.Column="3"
+                            Spacing="8"
+                            VerticalAlignment="Center"
+                            MinWidth="140">
+                    <Slider x:Name="VolumeSlider"
+                            Minimum="0"
+                            Maximum="100"
+                            Value="100"
+                            ValueChanged="OnVolumeChanged" />
+                    <ComboBox x:Name="ModeCombo"
+                              SelectedIndex="0"
+                              HorizontalAlignment="Stretch"
+                              SelectionChanged="OnModeChanged">
+                        <ComboBoxItem Content="顺序播放" />
+                        <ComboBoxItem Content="单曲循环" />
+                        <ComboBoxItem Content="列表循环" />
+                        <ComboBoxItem Content="随机播放" />
+                    </ComboBox>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

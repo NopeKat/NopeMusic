@@ -14,6 +14,8 @@ extern "C" const char* nope_music_status_message(nope_music_status status) {
       return "out of memory";
     case NOPE_MUSIC_ERROR_INTERNAL:
       return "internal error";
+    case NOPE_MUSIC_ERROR_IO:
+      return "io error";
     default:
       return "unknown status";
   }

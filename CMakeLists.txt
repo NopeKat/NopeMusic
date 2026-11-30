@@ -6,6 +6,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(NOPE_MUSIC_BUILD_TESTS "Build core unit tests" ON)
+option(NOPE_MUSIC_WITH_FFMPEG "Link FFmpeg into the core for decoding" OFF)
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+if(NOPE_MUSIC_WITH_FFMPEG)
+  find_package(FFmpeg REQUIRED)
+endif()
 
 add_subdirectory(src/core)
 

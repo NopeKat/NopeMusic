@@ -20,6 +20,12 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="Assets\NopeMusic.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
   <!--
     Stage the native core and its FFmpeg runtime next to the app so P/Invoke
     works from a clean checkout once the CMake build has produced the core.

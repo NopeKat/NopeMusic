@@ -1,5 +1,7 @@
 using System;
+using System.IO.Pipes;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using NopeMusic.App.Services;
@@ -8,7 +10,11 @@ namespace NopeMusic.App;
 
 public partial class App : Application
 {
+    private const string ActivationPipe = "NopeMusic.Activate";
+
     private Mutex? _mutex;
+    private DispatcherQueue? _dispatcher;
+    private CancellationTokenSource? _pipeCancellation;
 
     public App()
     {
@@ -35,17 +41,20 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        _dispatcher = dispatcher;
+
         _mutex = new Mutex(true, @"Local\NopeMusic.SingleInstance", out var created);
         if (!created)
         {
+            SignalExistingInstance();
             Exit();
             return;
         }
+        StartActivationServer();
 
         Settings = SettingsService.Load();
         LocalizationService.Instance.SetLanguage(Settings.Current.Language, notify: false);
-
-        var dispatcher = DispatcherQueue.GetForCurrentThread();
         try
         {
             Library = new LibraryService();
@@ -89,6 +98,65 @@ public partial class App : Application
         }
 
         _ = Main.StartupAsync();
+    }
+
+    public void SaveSessionState() => Main?.SaveRuntimeState();
+
+    private static void SignalExistingInstance()
+    {
+        for (var attempt = 0; attempt < 10; ++attempt)
+        {
+            try
+            {
+                using var client = new NamedPipeClientStream(
+                    ".", ActivationPipe, PipeDirection.Out);
+                client.Connect(300);
+                client.WriteByte(1);
+                return;
+            }
+            catch
+            {
+                Thread.Sleep(150);
+            }
+        }
+    }
+
+    private void StartActivationServer()
+    {
+        _pipeCancellation = new CancellationTokenSource();
+        var token = _pipeCancellation.Token;
+
+        _ = Task.Run(async () =>
+        {
+            while (!token.IsCancellationRequested)
+            {
+                try
+                {
+                    using var server = new NamedPipeServerStream(
+                        ActivationPipe, PipeDirection.In, 1,
+                        PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                    await server.WaitForConnectionAsync(token);
+                    var buffer = new byte[1];
+                    await server.ReadExactlyAsync(buffer, token);
+                    _dispatcher?.TryEnqueue(ShowMainWindow);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch
+                {
+                    try
+                    {
+                        await Task.Delay(200, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        break;
+                    }
+                }
+            }
+        }, token);
     }
 
     public void ShowMainWindow()
@@ -147,6 +215,8 @@ public partial class App : Application
             return;
         }
         Exiting = true;
+        _pipeCancellation?.Cancel();
+        _pipeCancellation = null;
 
         Mini?.Close();
         Mini = null;

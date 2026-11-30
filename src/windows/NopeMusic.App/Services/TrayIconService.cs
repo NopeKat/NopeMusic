@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using NopeMusic.App.Native;
 using NopeMusic.App.Services;
@@ -24,6 +25,7 @@ public sealed class TrayIconService : IDisposable
 
     private bool _added;
     private bool _disposed;
+    private IntPtr _iconHandle;
 
     public TrayIconService(IntPtr windowHandle, App app)
     {
@@ -35,6 +37,15 @@ public sealed class TrayIconService : IDisposable
 
     public void Install()
     {
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets",
+                                    "NopeMusic.ico");
+        if (File.Exists(iconPath))
+        {
+            _iconHandle = TrayNative.LoadImageW(
+                IntPtr.Zero, iconPath, TrayNative.IMAGE_ICON, 0, 0,
+                TrayNative.LR_LOADFROMFILE | TrayNative.LR_DEFAULTSIZE);
+        }
+
         TrayNative.SetWindowSubclass(_hwnd, _proc, (UIntPtr)SubclassId, UIntPtr.Zero);
         UpdateIcon(TrayNative.NIM_ADD);
     }
@@ -65,6 +76,11 @@ public sealed class TrayIconService : IDisposable
                 _app.ShowMainWindow();
             }
         }
+        else if (message == TrayNative.WM_QUERYENDSESSION)
+        {
+            _app.SaveSessionState();
+            return (IntPtr)1;
+        }
         else if (message == TrayNative.WM_ENDSESSION)
         {
             RemoveIcon();
@@ -86,8 +102,10 @@ public sealed class TrayIconService : IDisposable
             uID = IconId,
             uFlags = TrayNative.NIF_MESSAGE | TrayNative.NIF_ICON | TrayNative.NIF_TIP,
             uCallbackMessage = CallbackMessage,
-            hIcon = TrayNative.LoadIconW(IntPtr.Zero,
-                                         (IntPtr)TrayNative.IDI_APPLICATION),
+            hIcon = _iconHandle != IntPtr.Zero
+                ? _iconHandle
+                : TrayNative.LoadIconW(IntPtr.Zero,
+                                       (IntPtr)TrayNative.IDI_APPLICATION),
             szTip = "NopeMusic",
             szInfo = string.Empty,
             szInfoTitle = string.Empty,
@@ -183,5 +201,10 @@ public sealed class TrayIconService : IDisposable
         _disposed = true;
         RemoveIcon();
         TrayNative.RemoveWindowSubclass(_hwnd, _proc, (UIntPtr)SubclassId);
+        if (_iconHandle != IntPtr.Zero)
+        {
+            TrayNative.DestroyIcon(_iconHandle);
+            _iconHandle = IntPtr.Zero;
+        }
     }
 }

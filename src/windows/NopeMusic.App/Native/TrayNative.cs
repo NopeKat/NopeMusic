@@ -18,8 +18,13 @@ internal static class TrayNative
     public const uint WM_APP = 0x8000;
     public const int WM_CONTEXTMENU = 0x007B;
     public const int WM_NCDESTROY = 0x0082;
+    public const int WM_QUERYENDSESSION = 0x0011;
     public const int WM_ENDSESSION = 0x0016;
     public const int WM_NULL = 0;
+
+    public const uint IMAGE_ICON = 1;
+    public const uint LR_LOADFROMFILE = 0x0010;
+    public const uint LR_DEFAULTSIZE = 0x0040;
 
     public const int NIN_SELECT = 0x0400;
     public const int NIN_KEYSELECT = 0x0401;
@@ -77,6 +82,14 @@ internal static class TrayNative
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr LoadIconW(IntPtr hInstance, IntPtr lpIconName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr LoadImageW(IntPtr hInstance, string name,
+                                           uint type, int cx, int cy,
+                                           uint load);
+
+    [DllImport("user32.dll")]
+    public static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("comctl32.dll", SetLastError = true)]
     public static extern bool SetWindowSubclass(IntPtr hWnd,

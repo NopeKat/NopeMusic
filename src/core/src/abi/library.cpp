@@ -119,6 +119,40 @@ extern "C" nope_music_status nope_music_library_scan(
   return NOPE_MUSIC_OK;
 }
 
+extern "C" nope_music_status nope_music_library_set_scan_progress_callback(
+    nope_music_library* library, nope_music_scan_progress_callback callback,
+    void* user_data) {
+  if (library == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  if (callback == nullptr) {
+    library->impl->SetScanProgressSink(nullptr);
+    return NOPE_MUSIC_OK;
+  }
+  library->impl->SetScanProgressSink(
+      [callback, user_data](std::uint64_t scanned, const std::string& path) {
+        callback(scanned, path.empty() ? nullptr : path.c_str(), user_data);
+      });
+  return NOPE_MUSIC_OK;
+}
+
+extern "C" nope_music_status nope_music_library_cancel_scan(
+    nope_music_library* library) {
+  if (library == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  library->impl->CancelScan();
+  return NOPE_MUSIC_OK;
+}
+
+extern "C" nope_music_status nope_music_library_remove_track(
+    nope_music_library* library, uint64_t track_id) {
+  if (library == nullptr) {
+    return NOPE_MUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return library->impl->RemoveTrack(track_id);
+}
+
 extern "C" nope_music_status nope_music_library_track_count(
     const nope_music_library* library, uint64_t* out_count) {
   if (library == nullptr || out_count == nullptr) {

@@ -13,6 +13,7 @@
 #include "library/path_key.h"
 #include "library/schema.h"
 #include "storage/database.h"
+#include "util/logging.h"
 #include "util/sha256.h"
 
 namespace fs = std::filesystem;
@@ -191,6 +192,19 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   const std::int64_t scan_started = NowMillis();
   ScanTotals result;
 
+  scan_active_.store(true);
+  cancel_requested_.store(false);
+  struct ScanGuard {
+    std::atomic<bool>& flag;
+    ~ScanGuard() { flag.store(false); }
+  } scan_guard{scan_active_};
+
+  ScanProgressSink sink;
+  {
+    std::lock_guard<std::mutex> lock(progress_mutex_);
+    sink = progress_sink_;
+  }
+
   Statement select(
       *database_,
       "SELECT size, mtime, missing, cover_id FROM tracks WHERE path_key = ?1;");
@@ -244,6 +258,11 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   }
   const fs::recursive_directory_iterator end;
   for (; iterator != end; iterator.increment(error)) {
+    if (cancel_requested_.load()) {
+      database_->Exec("ROLLBACK;");
+      Log(LogLevel::kInfo, "library: scan cancelled");
+      return NOPE_MUSIC_ERROR_CANCELLED;
+    }
     const fs::directory_entry& entry = *iterator;
     if (!entry.is_regular_file(error) || error) {
       error.clear();
@@ -391,6 +410,9 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
     }
 
     ++processed;
+    if (sink && processed % 50 == 0) {
+      sink(static_cast<std::uint64_t>(processed), path_utf8);
+    }
     if (processed % kCommitEvery == 0) {
       if (!database_->Exec("COMMIT;") || !database_->Exec("BEGIN;")) {
         failed = true;
@@ -407,6 +429,13 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   if (!database_->Exec("COMMIT;")) {
     database_->Exec("ROLLBACK;");
     return NOPE_MUSIC_ERROR_IO;
+  }
+  if (sink) {
+    sink(static_cast<std::uint64_t>(processed), std::string());
+  }
+  if (cancel_requested_.load()) {
+    Log(LogLevel::kInfo, "library: scan cancelled after commit");
+    return NOPE_MUSIC_ERROR_CANCELLED;
   }
 
   const std::string pattern =
@@ -425,31 +454,69 @@ nope_music_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   }
   result.missing = static_cast<std::uint64_t>(database_->Changes());
 
-  if (!database_->Exec(
-          "INSERT INTO artists(name) "
-          "SELECT DISTINCT artist FROM tracks "
-          "WHERE missing = 0 AND artist <> '' "
-          "ON CONFLICT(name) DO NOTHING;") ||
-      !database_->Exec(
-          "INSERT INTO albums(name, album_artist, year, cover_id) "
-          "SELECT album, artist, MAX(year), MAX(cover_id) FROM tracks "
-          "WHERE missing = 0 AND album <> '' "
-          "GROUP BY album, artist "
-          "ON CONFLICT(name, album_artist) DO UPDATE SET "
-          "year = excluded.year, "
-          "cover_id = COALESCE(excluded.cover_id, albums.cover_id);") ||
-      !database_->Exec(
-          "DELETE FROM artists WHERE name NOT IN "
-          "(SELECT DISTINCT artist FROM tracks "
-          "WHERE missing = 0 AND artist <> '');") ||
-      !database_->Exec(
-          "DELETE FROM albums WHERE NOT EXISTS "
-          "(SELECT 1 FROM tracks t WHERE t.missing = 0 "
-          "AND t.album = albums.name AND t.artist = albums.album_artist);")) {
+  if (!RefreshAggregates()) {
     return NOPE_MUSIC_ERROR_IO;
   }
 
   *totals = result;
+  Log(LogLevel::kInfo,
+      "library: scan finished, added " + std::to_string(result.added) +
+          ", updated " + std::to_string(result.updated) + ", skipped " +
+          std::to_string(result.skipped) + ", missing " +
+          std::to_string(result.missing));
+  return NOPE_MUSIC_OK;
+}
+
+bool Library::RefreshAggregates() {
+  return database_->Exec(
+             "INSERT INTO artists(name) "
+             "SELECT DISTINCT artist FROM tracks "
+             "WHERE missing = 0 AND artist <> '' "
+             "ON CONFLICT(name) DO NOTHING;") &&
+         database_->Exec(
+             "INSERT INTO albums(name, album_artist, year, cover_id) "
+             "SELECT album, artist, MAX(year), MAX(cover_id) FROM tracks "
+             "WHERE missing = 0 AND album <> '' "
+             "GROUP BY album, artist "
+             "ON CONFLICT(name, album_artist) DO UPDATE SET "
+             "year = excluded.year, "
+             "cover_id = COALESCE(excluded.cover_id, albums.cover_id);") &&
+         database_->Exec(
+             "DELETE FROM artists WHERE name NOT IN "
+             "(SELECT DISTINCT artist FROM tracks "
+             "WHERE missing = 0 AND artist <> '');") &&
+         database_->Exec(
+             "DELETE FROM albums WHERE NOT EXISTS "
+             "(SELECT 1 FROM tracks t WHERE t.missing = 0 "
+             "AND t.album = albums.name AND t.artist = albums.album_artist);");
+}
+
+void Library::SetScanProgressSink(ScanProgressSink sink) {
+  std::lock_guard<std::mutex> lock(progress_mutex_);
+  progress_sink_ = std::move(sink);
+}
+
+void Library::CancelScan() {
+  if (scan_active_.load()) {
+    cancel_requested_.store(true);
+  }
+}
+
+nope_music_status Library::RemoveTrack(std::uint64_t track_id) {
+  Statement remove(*database_, "DELETE FROM tracks WHERE id = ?1;");
+  if (!remove.valid()) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  remove.BindInt64(1, static_cast<std::int64_t>(track_id));
+  if (!remove.Execute()) {
+    Log(LogLevel::kError, "library: remove track failed");
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  if (!RefreshAggregates()) {
+    return NOPE_MUSIC_ERROR_IO;
+  }
+  Log(LogLevel::kInfo,
+      "library: removed track " + std::to_string(track_id));
   return NOPE_MUSIC_OK;
 }
 

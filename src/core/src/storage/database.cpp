@@ -2,6 +2,8 @@
 
 #include <sqlite3.h>
 
+#include "util/logging.h"
+
 namespace nope::music {
 
 Database::~Database() {
@@ -48,6 +50,7 @@ bool Database::Exec(const char* sql) {
   const int result = sqlite3_exec(handle_, sql, nullptr, nullptr, &message);
   if (result != SQLITE_OK) {
     last_error_ = message != nullptr ? message : sqlite3_errmsg(handle_);
+    Log(LogLevel::kError, "sqlite: " + last_error_);
     if (message != nullptr) {
       sqlite3_free(message);
     }

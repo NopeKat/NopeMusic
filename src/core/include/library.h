@@ -74,6 +74,23 @@ nope_music_status nope_music_library_scan(nope_music_library* library,
                                           const char* root_path_utf8,
                                           nope_music_scan_result* result);
 
+// Optional progress sink invoked while scanning; current_path is only valid
+// for the duration of the call. Reported counts are files examined so far.
+typedef void (*nope_music_scan_progress_callback)(
+    uint64_t scanned, const char* current_path_utf8, void* user_data);
+
+nope_music_status nope_music_library_set_scan_progress_callback(
+    nope_music_library* library, nope_music_scan_progress_callback callback,
+    void* user_data);
+
+// Asks a running scan to stop; it returns NOPE_MUSIC_ERROR_CANCELLED after
+// rolling back the current batch.
+nope_music_status nope_music_library_cancel_scan(nope_music_library* library);
+
+// Removes one indexed track; the file on disk is left untouched.
+nope_music_status nope_music_library_remove_track(
+    nope_music_library* library, uint64_t track_id);
+
 // Counts indexed tracks that are not flagged missing.
 nope_music_status nope_music_library_track_count(
     const nope_music_library* library, uint64_t* out_count);

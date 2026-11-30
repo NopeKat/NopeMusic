@@ -1,7 +1,10 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -65,6 +68,13 @@ class Library {
   // still indexes tracks but leaves cover_id empty.
   void SetCacheDir(const char* cache_dir_utf8);
 
+  using ScanProgressSink =
+      std::function<void(std::uint64_t scanned, const std::string& path)>;
+
+  void SetScanProgressSink(ScanProgressSink sink);
+  void CancelScan();
+  nope_music_status RemoveTrack(std::uint64_t track_id);
+
   nope_music_status Scan(const char* root_utf8, ScanTotals* totals);
 
   std::uint64_t TrackCount() const;
@@ -82,9 +92,15 @@ class Library {
   explicit Library(std::unique_ptr<Database> database);
 
   std::string CoverPath(const std::string& file_name) const;
+  bool RefreshAggregates();
 
   std::unique_ptr<Database> database_;
   std::string cache_dir_;
+
+  std::mutex progress_mutex_;
+  ScanProgressSink progress_sink_;
+  std::atomic<bool> scan_active_{false};
+  std::atomic<bool> cancel_requested_{false};
 };
 
 }  // namespace nope::music

@@ -4,6 +4,8 @@
 #include <string>
 #include <utility>
 
+#include "util/logging.h"
+
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -56,7 +58,10 @@ struct AudioDecoder::Impl {
   int resampler_input_channels = 0;
   int resampler_input_format = -1;
 
-  void SetError(const std::string& message) { last_error = message; }
+  void SetError(const std::string& message) {
+    last_error = message;
+    Log(LogLevel::kError, "decoder: " + message);
+  }
 
   std::size_t PendingFrames() const {
     if (channel_count <= 0) {

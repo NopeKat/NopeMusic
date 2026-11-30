@@ -52,6 +52,7 @@ set(NOPE_MUSIC_CORE_SOURCES
   src/audio/ring_buffer.cpp
   src/audio/null_output.cpp
   src/util/sha256.cpp
+  src/util/logging.cpp
   src/storage/database.cpp
   src/library/path_key.cpp
   src/library/schema.cpp

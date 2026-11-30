@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "audio/null_output.h"
+#include "util/logging.h"
 #ifdef _WIN32
 #include "audio/wasapi_output.h"
 #endif
@@ -423,6 +424,7 @@ struct PlayerEngine::Impl {
       }
     }
     if (decoder->Seek(request.position_ms) != NOPE_MUSIC_OK) {
+      Log(LogLevel::kError, "player: seek failed");
       events.Emit(static_cast<int>(PlayerEvent::kError), "seek failed");
       return false;
     }
@@ -440,10 +442,12 @@ struct PlayerEngine::Impl {
 
   bool HandleDeviceLoss(AudioDecoder* decoder, AudioResampler* resampler,
                         int source_channels) {
+    Log(LogLevel::kWarn, "player: audio device lost");
     events.Emit(static_cast<int>(PlayerEvent::kDeviceLost), std::string());
     const std::int64_t position = PositionMs();
     const OutputFormat hint{source_rate.load(), source_channels};
     if (!EnsureOutput(hint)) {
+      Log(LogLevel::kError, "player: device reopen failed");
       events.Emit(static_cast<int>(PlayerEvent::kError),
                   "device reopen failed");
       return false;
@@ -469,6 +473,7 @@ struct PlayerEngine::Impl {
         return false;
       }
     }
+    Log(LogLevel::kInfo, "player: audio device reopened");
     events.Emit(static_cast<int>(PlayerEvent::kDeviceReopened), std::string());
     return true;
   }
@@ -618,6 +623,7 @@ struct PlayerEngine::Impl {
         }
       }
       finished.store(true);
+      Log(LogLevel::kInfo, "player: queue finished");
       events.Emit(static_cast<int>(PlayerEvent::kQueueFinished), std::string());
     }
     producer_running.store(false);

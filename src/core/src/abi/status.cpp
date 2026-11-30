@@ -16,6 +16,8 @@ extern "C" const char* nope_music_status_message(nope_music_status status) {
       return "internal error";
     case NOPE_MUSIC_ERROR_IO:
       return "io error";
+    case NOPE_MUSIC_ERROR_CANCELLED:
+      return "cancelled";
     default:
       return "unknown status";
   }

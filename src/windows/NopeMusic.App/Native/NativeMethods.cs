@@ -9,7 +9,16 @@ internal static partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "nope_music_abi_version")]
     internal static partial int AbiVersion();
 
-    [LibraryImport(LibraryName, EntryPoint = "nope_music_version_string", StringMarshalling = StringMarshalling.Utf8)]
-    [return: MarshalAs(UnmanagedType.LPStr)]
-    internal static partial string VersionString();
+    // The core returns a pointer to static storage, so marshal it by hand
+    // instead of letting the interop layer guess at ownership.
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_version_string")]
+    private static partial IntPtr VersionStringPointer();
+
+    internal static string VersionString()
+    {
+        var pointer = VersionStringPointer();
+        return pointer == IntPtr.Zero
+            ? string.Empty
+            : Marshal.PtrToStringUTF8(pointer) ?? string.Empty;
+    }
 }

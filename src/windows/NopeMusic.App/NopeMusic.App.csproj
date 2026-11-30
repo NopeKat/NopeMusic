@@ -20,4 +20,29 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.4654" />
   </ItemGroup>
 
+  <!--
+    Stage the native core and its FFmpeg runtime next to the app so P/Invoke
+    works from a clean checkout once the CMake build has produced the core.
+  -->
+  <Target Name="CopyNativeDependencies" AfterTargets="Build">
+    <PropertyGroup>
+      <NopeMusicRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\'))</NopeMusicRepoRoot>
+      <NopeMusicCoreDll>$(NopeMusicRepoRoot)build\windows\x64-vs2026\src\core\$(Configuration)\nope_music.dll</NopeMusicCoreDll>
+      <NopeMusicFfmpegBin>$(NopeMusicRepoRoot).deps\install\windows-x64\bin</NopeMusicFfmpegBin>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <NopeMusicFfmpegDll Include="$(NopeMusicFfmpegBin)\*.dll" />
+    </ItemGroup>
+
+    <Error Condition="!Exists('$(NopeMusicCoreDll)')"
+           Text="nope_music.dll not found at $(NopeMusicCoreDll). Build the native core first with cmake --preset windows-x64-debug and cmake --build --preset windows-x64-debug." />
+    <Error Condition="'@(NopeMusicFfmpegDll)' == ''"
+           Text="FFmpeg runtime DLLs not found under $(NopeMusicFfmpegBin). Run tools/deps/fetch-deps.ps1 first." />
+
+    <Copy SourceFiles="@(NopeMusicFfmpegDll);$(NopeMusicCoreDll)"
+          DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

@@ -74,6 +74,9 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
 
     public void SetVolume(int volume) => NativeMethods.PlayerSetVolume(_player, volume);
 
+    public void SetMuted(bool muted) =>
+        NativeMethods.PlayerSetMuted(_player, muted ? 1 : 0);
+
     public void SetRepeatMode(int mode) => NativeMethods.PlayerSetRepeatMode(_player, mode);
 
     public (long PositionMs, long DurationMs) Progress()

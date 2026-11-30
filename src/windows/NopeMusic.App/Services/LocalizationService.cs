@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+
+namespace NopeMusic.App.Services;
+
+public sealed class LocalizationService
+{
+    private static readonly Dictionary<string, string> Chinese = new()
+    {
+        ["scan"] = "选择文件夹并扫描",
+        ["search_placeholder"] = "搜索标题、艺术家或专辑",
+        ["tracks"] = "曲目",
+        ["albums"] = "专辑",
+        ["artists"] = "艺术家",
+        ["filter_label"] = "筛选：{0}",
+        ["clear_filter"] = "清除筛选",
+        ["settings"] = "设置",
+        ["theme"] = "主题",
+        ["theme_system"] = "跟随系统",
+        ["theme_light"] = "浅色",
+        ["theme_dark"] = "深色",
+        ["language"] = "语言",
+        ["lang_zh"] = "中文",
+        ["lang_en"] = "English",
+        ["mode_sequential"] = "顺序播放",
+        ["mode_one"] = "单曲循环",
+        ["mode_all"] = "列表循环",
+        ["mode_shuffle"] = "随机播放",
+        ["not_playing"] = "未在播放",
+        ["track_count"] = "{0} 首",
+        ["unknown_artist"] = "未知艺术家",
+        ["status_loading"] = "正在读取媒体库…",
+        ["status_ready"] = "就绪",
+        ["status_empty"] = "还没有曲目，先选择一个文件夹扫描",
+        ["status_scanning"] = "正在扫描…",
+        ["status_scan_done"] = "扫描完成：新增 {0}，更新 {1}，跳过 {2}，缺失 {3}",
+        ["status_scan_failed"] = "扫描失败：{0}",
+        ["status_init_failed"] = "初始化失败：{0}",
+        ["status_abi_mismatch"] = "核心 ABI 不匹配：{0}，需要 {1}",
+        ["status_device_lost"] = "音频设备已断开，正在尝试恢复…",
+        ["status_device_reopened"] = "音频设备已恢复",
+        ["status_play_failed"] = "播放失败：{0}",
+        ["mini_player"] = "迷你播放器",
+        ["show_main"] = "显示主窗口",
+        ["play_pause"] = "播放或暂停",
+        ["next_track"] = "下一首",
+        ["previous_track"] = "上一首",
+        ["exit_app"] = "退出",
+        ["now_playing"] = "正在播放",
+        ["volume"] = "音量"
+    };
+
+    private static readonly Dictionary<string, string> English = new()
+    {
+        ["scan"] = "Choose folder and scan",
+        ["search_placeholder"] = "Search title, artist or album",
+        ["tracks"] = "Tracks",
+        ["albums"] = "Albums",
+        ["artists"] = "Artists",
+        ["filter_label"] = "Filter: {0}",
+        ["clear_filter"] = "Clear filter",
+        ["settings"] = "Settings",
+        ["theme"] = "Theme",
+        ["theme_system"] = "Use system",
+        ["theme_light"] = "Light",
+        ["theme_dark"] = "Dark",
+        ["language"] = "Language",
+        ["lang_zh"] = "中文",
+        ["lang_en"] = "English",
+        ["mode_sequential"] = "Sequential",
+        ["mode_one"] = "Repeat one",
+        ["mode_all"] = "Repeat all",
+        ["mode_shuffle"] = "Shuffle",
+        ["not_playing"] = "Nothing playing",
+        ["track_count"] = "{0} tracks",
+        ["unknown_artist"] = "Unknown artist",
+        ["status_loading"] = "Loading the library…",
+        ["status_ready"] = "Ready",
+        ["status_empty"] = "No tracks yet. Choose a folder to scan.",
+        ["status_scanning"] = "Scanning…",
+        ["status_scan_done"] = "Scan finished: {0} added, {1} updated, {2} skipped, {3} missing",
+        ["status_scan_failed"] = "Scan failed: {0}",
+        ["status_init_failed"] = "Initialization failed: {0}",
+        ["status_abi_mismatch"] = "Core ABI mismatch: {0}, expected {1}",
+        ["status_device_lost"] = "Audio device lost, trying to recover…",
+        ["status_device_reopened"] = "Audio device restored",
+        ["status_play_failed"] = "Playback failed: {0}",
+        ["mini_player"] = "Mini player",
+        ["show_main"] = "Show main window",
+        ["play_pause"] = "Play or pause",
+        ["next_track"] = "Next track",
+        ["previous_track"] = "Previous track",
+        ["exit_app"] = "Exit",
+        ["now_playing"] = "Now playing",
+        ["volume"] = "Volume"
+    };
+
+    private LocalizationService() { }
+
+    public static LocalizationService Instance { get; } = new();
+
+    public string Language { get; private set; } = "zh";
+
+    public event Action? LanguageChanged;
+
+    public void SetLanguage(string language, bool notify = true)
+    {
+        Language = language is "en" ? "en" : "zh";
+        if (notify)
+        {
+            LanguageChanged?.Invoke();
+        }
+    }
+
+    public string T(string key)
+    {
+        var table = Language == "en" ? English : Chinese;
+        return table.TryGetValue(key, out var value)
+            ? value
+            : (Chinese.TryGetValue(key, out var fallback) ? fallback : key);
+    }
+
+    public string T(string key, params object[] arguments)
+    {
+        try
+        {
+            return string.Format(T(key), arguments);
+        }
+        catch
+        {
+            return T(key);
+        }
+    }
+}

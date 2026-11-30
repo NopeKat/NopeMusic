@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using NopeMusic.App.Models;
 using NopeMusic.App.Native;
@@ -12,6 +13,9 @@ public sealed class LibraryService : IDisposable
 {
     private const uint PageSize = 500;
 
+    // The native library handle is single-threaded; every call goes through
+    // this gate so scans, page loads and shutdown cannot overlap.
+    private readonly SemaphoreSlim _gate = new(1, 1);
     private IntPtr _library;
 
     public LibraryService()
@@ -37,55 +41,174 @@ public sealed class LibraryService : IDisposable
     {
         return Task.Run(() =>
         {
-            var status = NativeMethods.LibraryScan(_library, rootPath,
-                                                   out var result);
-            ThrowIfFailed(status, "扫描媒体库");
-            return result;
+            _gate.Wait();
+            try
+            {
+                var status = NativeMethods.LibraryScan(_library, rootPath,
+                                                       out var result);
+                ThrowIfFailed(status, "扫描媒体库");
+                return result;
+            }
+            finally
+            {
+                _gate.Release();
+            }
         });
     }
 
     public unsafe List<TrackItem> LoadAll()
     {
-        var tracks = new List<TrackItem>();
-        var buffer = new NativeMethods.TrackInfo[PageSize];
-        ulong offset = 0;
-
-        while (true)
+        _gate.Wait();
+        try
         {
-            for (var i = 0; i < buffer.Length; i++)
-            {
-                buffer[i].StructSize = (uint)sizeof(NativeMethods.TrackInfo);
-            }
+            var tracks = new List<TrackItem>();
+            var buffer = new NativeMethods.TrackInfo[PageSize];
+            ulong offset = 0;
 
-            var status = NativeMethods.LibraryQueryTracks(
-                _library, offset, PageSize, buffer, PageSize, out var written);
-            ThrowIfFailed(status, "读取曲目");
-
-            fixed (NativeMethods.TrackInfo* pointer = buffer)
+            while (true)
             {
-                for (var i = 0; i < written; i++)
+                for (var i = 0; i < buffer.Length; i++)
                 {
-                    tracks.Add(Convert(pointer + i));
+                    buffer[i].StructSize = (uint)sizeof(NativeMethods.TrackInfo);
                 }
-            }
 
-            if (written < PageSize)
-            {
-                break;
+                var status = NativeMethods.LibraryQueryTracks(
+                    _library, offset, PageSize, buffer, PageSize, out var written);
+                ThrowIfFailed(status, "读取曲目");
+
+                fixed (NativeMethods.TrackInfo* pointer = buffer)
+                {
+                    for (var i = 0; i < written; i++)
+                    {
+                        tracks.Add(ConvertTrack(pointer + i));
+                    }
+                }
+
+                if (written < PageSize)
+                {
+                    break;
+                }
+                offset += written;
             }
-            offset += written;
+            return tracks;
         }
-        return tracks;
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public unsafe List<AlbumItem> LoadAlbums()
+    {
+        _gate.Wait();
+        try
+        {
+            var albums = new List<AlbumItem>();
+            var buffer = new NativeMethods.AlbumInfo[PageSize];
+            ulong offset = 0;
+
+            while (true)
+            {
+                for (var i = 0; i < buffer.Length; i++)
+                {
+                    buffer[i].StructSize = (uint)sizeof(NativeMethods.AlbumInfo);
+                }
+                var status = NativeMethods.LibraryQueryAlbums(
+                    _library, offset, PageSize, buffer, PageSize, out var written);
+                ThrowIfFailed(status, "读取专辑");
+
+                fixed (NativeMethods.AlbumInfo* pointer = buffer)
+                {
+                    for (var i = 0; i < written; i++)
+                    {
+                        albums.Add(new AlbumItem
+                        {
+                            Id = pointer[i].Id,
+                            Name = ReadUtf8(pointer[i].Name),
+                            AlbumArtist = ReadUtf8(pointer[i].AlbumArtist),
+                            CoverFile = ReadUtf8(pointer[i].CoverFile),
+                            TrackCount = pointer[i].TrackCount,
+                            Year = pointer[i].Year
+                        });
+                    }
+                }
+
+                if (written < PageSize)
+                {
+                    break;
+                }
+                offset += written;
+            }
+            return albums;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    public unsafe List<ArtistItem> LoadArtists()
+    {
+        _gate.Wait();
+        try
+        {
+            var artists = new List<ArtistItem>();
+            var buffer = new NativeMethods.ArtistInfo[PageSize];
+            ulong offset = 0;
+
+            while (true)
+            {
+                for (var i = 0; i < buffer.Length; i++)
+                {
+                    buffer[i].StructSize = (uint)sizeof(NativeMethods.ArtistInfo);
+                }
+                var status = NativeMethods.LibraryQueryArtists(
+                    _library, offset, PageSize, buffer, PageSize, out var written);
+                ThrowIfFailed(status, "读取艺术家");
+
+                fixed (NativeMethods.ArtistInfo* pointer = buffer)
+                {
+                    for (var i = 0; i < written; i++)
+                    {
+                        artists.Add(new ArtistItem
+                        {
+                            Id = pointer[i].Id,
+                            Name = ReadUtf8(pointer[i].Name),
+                            TrackCount = pointer[i].TrackCount
+                        });
+                    }
+                }
+
+                if (written < PageSize)
+                {
+                    break;
+                }
+                offset += written;
+            }
+            return artists;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public ulong TrackCount()
     {
-        var status = NativeMethods.LibraryTrackCount(_library, out var count);
-        ThrowIfFailed(status, "读取曲目数");
-        return count;
+        _gate.Wait();
+        try
+        {
+            var status = NativeMethods.LibraryTrackCount(_library, out var count);
+            ThrowIfFailed(status, "读取曲目数");
+            return count;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
-    private static unsafe TrackItem Convert(NativeMethods.TrackInfo* info)
+    private static unsafe TrackItem ConvertTrack(NativeMethods.TrackInfo* info)
     {
         return new TrackItem
         {
@@ -113,10 +236,19 @@ public sealed class LibraryService : IDisposable
 
     public void Dispose()
     {
-        if (_library != IntPtr.Zero)
+        _gate.Wait();
+        try
         {
-            NativeMethods.LibraryClose(_library);
-            _library = IntPtr.Zero;
+            if (_library != IntPtr.Zero)
+            {
+                NativeMethods.LibraryClose(_library);
+                _library = IntPtr.Zero;
+            }
         }
+        finally
+        {
+            _gate.Release();
+        }
+        _gate.Dispose();
     }
 }

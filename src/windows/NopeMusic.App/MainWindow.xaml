@@ -7,7 +7,22 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid Padding="16" RowSpacing="12">
+    <Grid x:Name="RootGrid"
+          Padding="16"
+          RowSpacing="12"
+          AllowDrop="True"
+          DragOver="OnDragOver"
+          Drop="OnDrop">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="P" Modifiers="Control" Invoked="OnPlayPauseShortcut" />
+            <KeyboardAccelerator Key="Left" Modifiers="Control" Invoked="OnPreviousShortcut" />
+            <KeyboardAccelerator Key="Right" Modifiers="Control" Invoked="OnNextShortcut" />
+            <KeyboardAccelerator Key="Up" Modifiers="Control" Invoked="OnVolumeUpShortcut" />
+            <KeyboardAccelerator Key="Down" Modifiers="Control" Invoked="OnVolumeDownShortcut" />
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearchShortcut" />
+            <KeyboardAccelerator Key="M" Modifiers="Control" Invoked="OnMiniShortcut" />
+        </Grid.KeyboardAccelerators>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -18,50 +33,157 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button x:Name="ScanButton"
-                    Content="选择文件夹并扫描"
-                    Click="OnScanClicked" />
-            <StackPanel Grid.Column="1"
+
+            <Button x:Name="ScanButton" Click="OnScanClicked" />
+
+            <TextBox x:Name="SearchBox"
+                     Grid.Column="1"
+                     TextChanged="OnSearchTextChanged"
+                     VerticalAlignment="Center" />
+
+            <StackPanel Grid.Column="2"
                         Orientation="Horizontal"
-                        Spacing="16"
+                        Spacing="12"
                         VerticalAlignment="Center">
                 <TextBlock x:Name="StatusText"
-                           Text="正在加载…"
-                           TextTrimming="CharacterEllipsis" />
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxWidth="280" />
                 <TextBlock x:Name="CountText"
+                           VerticalAlignment="Center"
+                           FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
+
+            <StackPanel Grid.Column="3"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                <TextBlock x:Name="FilterText"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Button x:Name="ClearFilterButton"
+                        Click="OnClearFilterClicked"
+                        Visibility="Collapsed" />
+            </StackPanel>
+
+            <Button x:Name="SettingsButton" Grid.Column="4">
+                <FontIcon Glyph="&#xE713;" />
+                <Button.Flyout>
+                    <Flyout x:Name="SettingsFlyout" Placement="Bottom">
+                        <StackPanel Spacing="10" MinWidth="240">
+                            <TextBlock x:Name="ThemeLabel" />
+                            <ComboBox x:Name="ThemeCombo"
+                                      HorizontalAlignment="Stretch"
+                                      SelectionChanged="OnThemeChanged" />
+                            <TextBlock x:Name="LanguageLabel" />
+                            <ComboBox x:Name="LanguageCombo"
+                                      HorizontalAlignment="Stretch"
+                                      SelectionChanged="OnLanguageChanged" />
+                            <TextBlock x:Name="AppInfo"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <Button x:Name="MiniButton" Grid.Column="5" Click="OnMiniClicked">
+                <FontIcon Glyph="&#xE8A7;" />
+            </Button>
         </Grid>
 
-        <ListView Grid.Row="1"
-                  x:Name="TrackList"
-                  SelectionMode="Single"
-                  DoubleTapped="OnTrackDoubleTapped">
-            <ListView.ItemTemplate>
-                <DataTemplate>
-                    <Grid ColumnSpacing="12" Padding="0,6">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="{Binding DisplayTitle}"
-                                       FontWeight="SemiBold"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding DisplaySubtitle}"
-                                       FontSize="12"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                       TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                        <TextBlock Grid.Column="1"
-                                   Text="{Binding DurationText}"
-                                   VerticalAlignment="Center"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
-        </ListView>
+        <Pivot Grid.Row="1" x:Name="MainPivot">
+            <PivotItem x:Name="TracksPage">
+                <ListView x:Name="TrackList"
+                          SelectionMode="Single"
+                          DoubleTapped="OnTrackDoubleTapped">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnSpacing="12" Padding="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayTitle}"
+                                               FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding DisplaySubtitle}"
+                                               FontSize="12"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding DurationText}"
+                                           VerticalAlignment="Center"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </PivotItem>
+
+            <PivotItem x:Name="AlbumsPage">
+                <GridView x:Name="AlbumGrid"
+                          IsItemClickEnabled="True"
+                          ItemClick="OnAlbumItemClick">
+                    <GridView.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Width="160" Spacing="6" Margin="0,0,12,12">
+                                <Border Height="120"
+                                        CornerRadius="4"
+                                        Background="{ThemeResource ControlFillColorDefaultBrush}">
+                                    <Image Source="{Binding CoverSource}" Stretch="UniformToFill" />
+                                </Border>
+                                <TextBlock Text="{Binding Name}"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxLines="1" />
+                                <TextBlock Text="{Binding DisplayArtist}"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           MaxLines="1" />
+                                <TextBlock Text="{Binding CountText}"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </GridView.ItemTemplate>
+                </GridView>
+            </PivotItem>
+
+            <PivotItem x:Name="ArtistsPage">
+                <ListView x:Name="ArtistList"
+                          IsItemClickEnabled="True"
+                          ItemClick="OnArtistItemClick">
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnSpacing="12" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding DisplayName}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding CountText}"
+                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </PivotItem>
+        </Pivot>
 
         <Border Grid.Row="2"
                 Padding="12"
@@ -84,7 +206,6 @@
 
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
                     <TextBlock x:Name="CurrentTitle"
-                               Text="未在播放"
                                FontWeight="SemiBold"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="CurrentArtist"
@@ -119,18 +240,16 @@
                             Orientation="Horizontal"
                             Spacing="4"
                             VerticalAlignment="Center">
-                    <Button Click="OnPreviousClicked" ToolTipService.ToolTip="上一首">
+                    <Button Click="OnPreviousClicked">
                         <FontIcon Glyph="&#xE892;" />
                     </Button>
-                    <Button x:Name="PlayPauseButton"
-                            Click="OnPlayPauseClicked"
-                            ToolTipService.ToolTip="播放或暂停">
+                    <Button x:Name="PlayPauseButton" Click="OnPlayPauseClicked">
                         <FontIcon Glyph="&#xE768;" />
                     </Button>
-                    <Button Click="OnNextClicked" ToolTipService.ToolTip="下一首">
+                    <Button Click="OnNextClicked">
                         <FontIcon Glyph="&#xE893;" />
                     </Button>
-                    <Button Click="OnStopClicked" ToolTipService.ToolTip="停止">
+                    <Button Click="OnStopClicked">
                         <FontIcon Glyph="&#xE71A;" />
                     </Button>
                 </StackPanel>
@@ -145,14 +264,8 @@
                             Value="100"
                             ValueChanged="OnVolumeChanged" />
                     <ComboBox x:Name="ModeCombo"
-                              SelectedIndex="0"
                               HorizontalAlignment="Stretch"
-                              SelectionChanged="OnModeChanged">
-                        <ComboBoxItem Content="顺序播放" />
-                        <ComboBoxItem Content="单曲循环" />
-                        <ComboBoxItem Content="列表循环" />
-                        <ComboBoxItem Content="随机播放" />
-                    </ComboBox>
+                              SelectionChanged="OnModeChanged" />
                 </StackPanel>
             </Grid>
         </Border>

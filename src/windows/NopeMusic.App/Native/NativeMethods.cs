@@ -200,6 +200,44 @@ internal static unsafe partial class NativeMethods
                                                    [Out] TrackInfo[] tracks,
                                                    uint capacity,
                                                    out uint written);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct AlbumInfo
+    {
+        public uint StructSize;
+        public uint Flags;
+        public ulong Id;
+        public ulong CoverId;
+        public ulong TrackCount;
+        public long Year;
+        public fixed byte Name[256];
+        public fixed byte AlbumArtist[256];
+        public fixed byte CoverFile[1024];
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct ArtistInfo
+    {
+        public uint StructSize;
+        public uint Flags;
+        public ulong Id;
+        public ulong TrackCount;
+        public fixed byte Name[256];
+    }
+
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_albums")]
+    internal static partial int LibraryQueryAlbums(IntPtr library, ulong offset,
+                                                   uint limit,
+                                                   [Out] AlbumInfo[] albums,
+                                                   uint capacity,
+                                                   out uint written);
+
+    [LibraryImport(LibraryName, EntryPoint = "nope_music_library_query_artists")]
+    internal static partial int LibraryQueryArtists(IntPtr library, ulong offset,
+                                                    uint limit,
+                                                    [Out] ArtistInfo[] artists,
+                                                    uint capacity,
+                                                    out uint written);
 }
 
 // Bridges the unmanaged callback to a managed service without letting the

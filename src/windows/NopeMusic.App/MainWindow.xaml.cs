@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -12,6 +14,9 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using NopeMusic.App.Models;
 using NopeMusic.App.Native;
 using NopeMusic.App.Services;
+using Windows.ApplicationModel.DataTransfer;
+using Windows.Graphics;
+using Windows.Storage;
 using Windows.Storage.Pickers;
 
 namespace NopeMusic.App;
@@ -20,102 +25,351 @@ public sealed partial class MainWindow : Window
 {
     private const int PlayingState = 1;
 
+    private readonly App _app;
+    private readonly SettingsService _settings;
+    private readonly LibraryService? _library;
+    private readonly PlayerService? _player;
+    private readonly FolderMonitorService _monitor;
+    private readonly LocalizationService _localization = LocalizationService.Instance;
+
     private readonly ObservableCollection<TrackItem> _visibleTracks = new();
-    private readonly Dictionary<string, TrackItem> _trackByPath =
-        new(StringComparer.OrdinalIgnoreCase);
+    private readonly ObservableCollection<AlbumItem> _albums = new();
+    private readonly ObservableCollection<ArtistItem> _artists = new();
 
-    private LibraryService? _library;
-    private PlayerService? _player;
-    private SmtcService? _smtc;
-    private DispatcherQueueTimer? _timer;
-    private TrackItem? _current;
+    private List<TrackItem> _allTracks = new();
+    private List<AlbumItem> _allAlbums = new();
+    private List<ArtistItem> _allArtists = new();
+
+    private readonly DispatcherQueueTimer _timer;
+    private readonly DispatcherQueueTimer _searchTimer;
+    private readonly DispatcherQueueTimer _saveTimer;
+
+    private AlbumItem? _albumFilter;
+    private string? _artistFilter;
+    private string _searchText = string.Empty;
+    private TrackItem? _currentTrack;
+    // Stays true until the constructor has finished wiring fields; XAML loads
+    // Slider values before the constructor body runs.
+    private bool _suppressUi = true;
+    private bool _scanning;
+    private bool _pendingRescan;
     private bool _ready;
-    private bool _updatingSlider;
+    private bool _prepared;
+    private bool _geometryApplied;
 
-    public MainWindow()
+    public MainWindow(App app)
     {
         InitializeComponent();
+        _app = app;
+        _settings = app.Settings;
+        _library = app.Library;
+        _player = app.Player;
         Title = "NopeMusic";
+
         TrackList.ItemsSource = _visibleTracks;
+        AlbumGrid.ItemsSource = _albums;
+        ArtistList.ItemsSource = _artists;
+
+        _monitor = new FolderMonitorService(DispatcherQueue);
+        _monitor.Changed += OnFolderChanged;
+
+        _timer = DispatcherQueue.CreateTimer();
+        _timer.Interval = TimeSpan.FromMilliseconds(250);
+        _timer.Tick += OnTimerTick;
+        _timer.Start();
+
+        _searchTimer = DispatcherQueue.CreateTimer();
+        _searchTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _searchTimer.IsRepeating = false;
+        _searchTimer.Tick += (_, _) =>
+        {
+            _searchTimer.Stop();
+            RefreshVisibleTracks();
+        };
+
+        _saveTimer = DispatcherQueue.CreateTimer();
+        _saveTimer.Interval = TimeSpan.FromMilliseconds(800);
+        _saveTimer.IsRepeating = false;
+        _saveTimer.Tick += (_, _) =>
+        {
+            _saveTimer.Stop();
+            _settings.Save(_settings.Current);
+        };
+
+        if (_player is not null)
+        {
+            _player.TrackChanged += OnTrackChanged;
+            _player.QueueFinished += OnQueueFinished;
+            _player.DeviceLost += OnDeviceLost;
+            _player.DeviceReopened += OnDeviceReopened;
+            _player.Failed += OnPlayerFailed;
+        }
+
+        ApplyLanguage();
+        ApplyTheme();
+        ApplyPlayerSettings();
+
+        if (_app.StartupError is not null)
+        {
+            StatusText.Text = _localization.T("status_init_failed", _app.StartupError);
+            ScanButton.IsEnabled = false;
+        }
+        else
+        {
+            _ready = true;
+        }
+
+        _suppressUi = false;
         Activated += OnFirstActivated;
+        AppWindow.Closing += OnAppWindowClosing;
         Closed += OnClosed;
     }
 
-    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
-    {
-        Activated -= OnFirstActivated;
-        TryInitialize();
-    }
+    public TrackItem? CurrentTrack => _currentTrack;
 
-    private void TryInitialize()
+    public TrackItem? FindTrack(string path) =>
+        _allTracks.FirstOrDefault(track =>
+            string.Equals(track.Path, path, StringComparison.OrdinalIgnoreCase));
+
+    public async Task StartupAsync()
     {
+        if (!_ready)
+        {
+            return;
+        }
         try
         {
-            if (NativeMethods.AbiVersion() != 4)
+            await LoadViewsAsync();
+            var root = _settings.Current.LastScanRoot;
+            if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
             {
-                StatusText.Text = $"核心 ABI 不匹配：{NativeMethods.AbiVersion()}，需要 4";
-                ScanButton.IsEnabled = false;
-                return;
+                _monitor.SetRoot(root);
+                await ScanRootAsync(root, silent: true);
             }
-
-            _library = new LibraryService();
-            _player = new PlayerService(DispatcherQueue);
-            _player.TrackChanged += OnTrackChanged;
-            _player.QueueFinished += OnQueueFinished;
-            _player.DeviceLost += () => StatusText.Text = "音频设备已断开，正在尝试恢复…";
-            _player.DeviceReopened += () => StatusText.Text = "音频设备已恢复";
-            _player.Failed += message => StatusText.Text = "播放失败：" + message;
-
-            var handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
-            _smtc = new SmtcService(handle, _player, DispatcherQueue);
-            _smtc.SetState(0);
-
-            _timer = DispatcherQueue.CreateTimer();
-            _timer.Interval = TimeSpan.FromMilliseconds(250);
-            _timer.Tick += OnTimerTick;
-            _timer.Start();
-
-            _ready = true;
-            _ = LoadTracksAsync();
+            else
+            {
+                StatusText.Text = _allTracks.Count == 0
+                    ? _localization.T("status_empty")
+                    : _localization.T("status_ready");
+            }
         }
         catch (Exception exception)
         {
-            StatusText.Text = "初始化失败：" + exception.Message;
-            ScanButton.IsEnabled = false;
+            StatusText.Text = _localization.T("status_init_failed", exception.Message);
         }
     }
 
-    private async Task LoadTracksAsync()
+    private void ApplyPlayerSettings()
+    {
+        VolumeSlider.Value = _settings.Current.Volume;
+
+        _player?.SetVolume(_settings.Current.Volume);
+        _player?.SetMuted(_settings.Current.Muted);
+        _player?.SetRepeatMode(_settings.Current.RepeatMode);
+    }
+
+    private void ApplyTheme()
+    {
+        RootGrid.RequestedTheme = _settings.Current.Theme switch
+        {
+            "light" => ElementTheme.Light,
+            "dark" => ElementTheme.Dark,
+            _ => ElementTheme.Default
+        };
+    }
+
+    private void ApplyLanguage()
+    {
+        var previousSuppress = _suppressUi;
+        _suppressUi = true;
+
+        ScanButton.Content = _localization.T("scan");
+        SearchBox.PlaceholderText = _localization.T("search_placeholder");
+        TracksPage.Header = _localization.T("tracks");
+        AlbumsPage.Header = _localization.T("albums");
+        ArtistsPage.Header = _localization.T("artists");
+        ClearFilterButton.Content = _localization.T("clear_filter");
+        ToolTipService.SetToolTip(SettingsButton, _localization.T("settings"));
+        ToolTipService.SetToolTip(MiniButton, _localization.T("mini_player"));
+        ToolTipService.SetToolTip(PlayPauseButton, _localization.T("play_pause"));
+        ThemeLabel.Text = _localization.T("theme");
+        LanguageLabel.Text = _localization.T("language");
+        AppInfo.Text =
+            $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersion()}";
+
+        RebuildCombo(ThemeCombo, new[]
+        {
+            _localization.T("theme_system"),
+            _localization.T("theme_light"),
+            _localization.T("theme_dark")
+        }, ThemeIndex(_settings.Current.Theme));
+
+        RebuildCombo(LanguageCombo, new[]
+        {
+            _localization.T("lang_zh"),
+            _localization.T("lang_en")
+        }, _settings.Current.Language == "en" ? 1 : 0);
+
+        RebuildCombo(ModeCombo, new[]
+        {
+            _localization.T("mode_sequential"),
+            _localization.T("mode_one"),
+            _localization.T("mode_all"),
+            _localization.T("mode_shuffle")
+        }, _settings.Current.RepeatMode);
+
+        _suppressUi = previousSuppress;
+
+        if (_currentTrack is null)
+        {
+            CurrentTitle.Text = _localization.T("not_playing");
+        }
+        UpdateFilterBar();
+        RebuildCollectionViews();
+        _app.Mini?.ApplyLanguage();
+    }
+
+    private static int ThemeIndex(string theme) => theme switch
+    {
+        "light" => 1,
+        "dark" => 2,
+        _ => 0
+    };
+
+    private void RebuildCombo(ComboBox combo, string[] items, int selected)
+    {
+        combo.Items.Clear();
+        foreach (var item in items)
+        {
+            combo.Items.Add(new ComboBoxItem { Content = item });
+        }
+        combo.SelectedIndex = Math.Clamp(selected, 0, items.Length - 1);
+    }
+
+    private async Task LoadViewsAsync()
     {
         if (_library is null)
         {
             return;
         }
 
-        StatusText.Text = "正在读取媒体库…";
+        StatusText.Text = _localization.T("status_loading");
         var library = _library;
-        var tracks = await Task.Run(() => library.LoadAll());
+        var data = await Task.Run(() => (
+            Tracks: library.LoadAll(),
+            Albums: library.LoadAlbums(),
+            Artists: library.LoadArtists()));
 
-        _visibleTracks.Clear();
-        _trackByPath.Clear();
-        foreach (var track in tracks)
+        _allTracks = data.Tracks;
+        _allAlbums = data.Albums;
+        _allArtists = data.Artists;
+        if (_currentTrack is not null)
         {
-            _visibleTracks.Add(track);
-            if (!string.IsNullOrEmpty(track.Path))
-            {
-                _trackByPath[track.Path] = track;
-            }
+            _currentTrack = FindTrack(_currentTrack.Path);
+        }
+        RebuildCollectionViews();
+        CountText.Text = _localization.T("track_count", _allTracks.Count);
+    }
+
+    private void RebuildCollectionViews()
+    {
+        _albums.Clear();
+        foreach (var album in _allAlbums)
+        {
+            _albums.Add(album);
+        }
+        _artists.Clear();
+        foreach (var artist in _allArtists)
+        {
+            _artists.Add(artist);
+        }
+        RefreshVisibleTracks();
+    }
+
+    private void RefreshVisibleTracks()
+    {
+        IEnumerable<TrackItem> query = _allTracks;
+
+        if (_albumFilter is not null)
+        {
+            query = query.Where(track =>
+                string.Equals(track.Album, _albumFilter.Name,
+                              StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(track.Artist, _albumFilter.AlbumArtist,
+                              StringComparison.OrdinalIgnoreCase));
+        }
+        if (_artistFilter is not null)
+        {
+            query = query.Where(track =>
+                string.Equals(track.Artist, _artistFilter,
+                              StringComparison.OrdinalIgnoreCase));
+        }
+        if (!string.IsNullOrWhiteSpace(_searchText))
+        {
+            var term = _searchText.Trim();
+            query = query.Where(track =>
+                Contains(track.Title, term) ||
+                Contains(track.Artist, term) ||
+                Contains(track.Album, term));
         }
 
-        CountText.Text = $"{tracks.Count} 首";
-        StatusText.Text = tracks.Count == 0
-            ? "还没有曲目，先选择一个文件夹扫描"
-            : "就绪";
+        var selectedPath = (TrackList.SelectedItem as TrackItem)?.Path;
+        _visibleTracks.Clear();
+        foreach (var track in query)
+        {
+            _visibleTracks.Add(track);
+        }
+        if (selectedPath is not null)
+        {
+            var selected = _visibleTracks.FirstOrDefault(track =>
+                string.Equals(track.Path, selectedPath, StringComparison.OrdinalIgnoreCase));
+            if (selected is not null)
+            {
+                TrackList.SelectedItem = selected;
+            }
+        }
+        UpdateFilterBar();
+    }
+
+    private static bool Contains(string value, string term) =>
+        !string.IsNullOrEmpty(value) &&
+        value.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+    private void UpdateFilterBar()
+    {
+        var filtered = _albumFilter is not null || _artistFilter is not null;
+        if (!filtered)
+        {
+            FilterText.Text = string.Empty;
+            ClearFilterButton.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var name = _albumFilter?.Name ?? _artistFilter ?? string.Empty;
+        FilterText.Text = _localization.T("filter_label", name);
+        ClearFilterButton.Visibility = Visibility.Visible;
+    }
+
+    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
+    {
+        Activated -= OnFirstActivated;
+        if (_geometryApplied || !_settings.Current.Window.Valid)
+        {
+            return;
+        }
+        _geometryApplied = true;
+
+        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        var work = display.WorkArea;
+        var width = Math.Clamp(_settings.Current.Window.Width, 600, work.Width);
+        var height = Math.Clamp(_settings.Current.Window.Height, 400, work.Height);
+        var x = Math.Clamp(_settings.Current.Window.X, work.X, work.X + work.Width - width);
+        var y = Math.Clamp(_settings.Current.Window.Y, work.Y, work.Y + work.Height - height);
+        AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
     }
 
     private async void OnScanClicked(object sender, RoutedEventArgs e)
     {
-        if (!_ready || _library is null)
+        if (!_ready)
         {
             return;
         }
@@ -124,115 +378,202 @@ public sealed partial class MainWindow : Window
         picker.FileTypeFilter.Add("*");
         WinRT.Interop.InitializeWithWindow.Initialize(
             picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-
         var folder = await picker.PickSingleFolderAsync();
         if (folder is null)
         {
             return;
         }
+        await ScanRootAsync(folder.Path, silent: false);
+    }
 
-        ScanButton.IsEnabled = false;
-        StatusText.Text = "正在扫描…";
+    private async Task ScanRootAsync(string root, bool silent)
+    {
+        if (_library is null)
+        {
+            return;
+        }
+        if (_scanning)
+        {
+            _pendingRescan = true;
+            return;
+        }
+
+        _scanning = true;
+        _monitor.Pause();
+        if (!silent)
+        {
+            ScanButton.IsEnabled = false;
+            StatusText.Text = _localization.T("status_scanning");
+        }
+
         try
         {
-            var result = await _library.ScanAsync(folder.Path);
-            StatusText.Text =
-                $"扫描完成：新增 {result.Added}，更新 {result.Updated}，跳过 {result.Skipped}，缺失 {result.Missing}";
-            await LoadTracksAsync();
+            var result = await _library.ScanAsync(root);
+            _settings.Current.LastScanRoot = root;
+            _settings.Save(_settings.Current);
+            _monitor.SetRoot(root);
+            await LoadViewsAsync();
+            StatusText.Text = _localization.T(
+                "status_scan_done", result.Added, result.Updated,
+                result.Skipped, result.Missing);
         }
         catch (Exception exception)
         {
-            StatusText.Text = "扫描失败：" + exception.Message;
+            StatusText.Text = _localization.T("status_scan_failed", exception.Message);
         }
         finally
         {
+            _scanning = false;
             ScanButton.IsEnabled = true;
+            _monitor.Resume();
+            if (_pendingRescan)
+            {
+                _pendingRescan = false;
+                await ScanRootAsync(root, silent: true);
+            }
         }
+    }
+
+    private void OnFolderChanged()
+    {
+        if (_scanning)
+        {
+            _pendingRescan = true;
+            return;
+        }
+        var root = _settings.Current.LastScanRoot;
+        if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
+        {
+            _ = ScanRootAsync(root, silent: true);
+        }
+    }
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressUi)
+        {
+            return;
+        }
+        _searchText = SearchBox.Text;
+        if (string.IsNullOrEmpty(_searchText))
+        {
+            _searchTimer.Stop();
+            RefreshVisibleTracks();
+            return;
+        }
+        _searchTimer.Stop();
+        _searchTimer.Start();
+    }
+
+    private void OnClearFilterClicked(object sender, RoutedEventArgs e)
+    {
+        _albumFilter = null;
+        _artistFilter = null;
+        _searchText = string.Empty;
+        _suppressUi = true;
+        SearchBox.Text = string.Empty;
+        _suppressUi = false;
+        RefreshVisibleTracks();
+    }
+
+    private void OnAlbumItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not AlbumItem album)
+        {
+            return;
+        }
+        _albumFilter = album;
+        _artistFilter = null;
+        _searchText = string.Empty;
+        _suppressUi = true;
+        SearchBox.Text = string.Empty;
+        _suppressUi = false;
+        RefreshVisibleTracks();
+        MainPivot.SelectedIndex = 0;
+    }
+
+    private void OnArtistItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not ArtistItem artist)
+        {
+            return;
+        }
+        _albumFilter = null;
+        _artistFilter = artist.Name;
+        _searchText = string.Empty;
+        _suppressUi = true;
+        SearchBox.Text = string.Empty;
+        _suppressUi = false;
+        RefreshVisibleTracks();
+        MainPivot.SelectedIndex = 0;
     }
 
     private void OnTrackDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (!_ready || _player is null || _visibleTracks.Count == 0)
+        if (_player is null || TrackList.SelectedItem is not TrackItem track)
         {
             return;
         }
-        var index = TrackList.SelectedIndex;
-        if (index < 0)
-        {
-            return;
-        }
-
-        var paths = new List<string>(_visibleTracks.Count);
-        foreach (var track in _visibleTracks)
-        {
-            if (!string.IsNullOrEmpty(track.Path))
-            {
-                paths.Add(track.Path);
-            }
-        }
+        var paths = _visibleTracks
+            .Where(item => !string.IsNullOrEmpty(item.Path))
+            .Select(item => item.Path)
+            .ToList();
         if (paths.Count == 0)
         {
             return;
         }
-
+        var start = paths.IndexOf(track.Path);
         try
         {
-            _player.PlayQueue(paths, index);
-            PlayPauseButton.Content = new FontIcon { Glyph = "\uE769" };
+            _player.PlayQueue(paths, start < 0 ? 0 : start);
         }
         catch (Exception exception)
         {
-            StatusText.Text = exception.Message;
+            StatusText.Text = _localization.T("status_play_failed", exception.Message);
         }
     }
 
     private void OnTrackChanged(string path)
     {
-        if (_trackByPath.TryGetValue(path, out var track))
+        _currentTrack = FindTrack(path);
+        if (_currentTrack is null)
         {
-            _current = track;
-            CurrentTitle.Text = track.DisplayTitle;
-            CurrentArtist.Text = track.DisplaySubtitle;
-            CoverImage.Source = LoadCover(track.CoverFile);
-            _smtc?.UpdateTrack(track);
-        }
-        else
-        {
-            _current = null;
             CurrentTitle.Text = Path.GetFileName(path);
             CurrentArtist.Text = string.Empty;
             CoverImage.Source = null;
+            return;
         }
-    }
 
-    private static BitmapImage? LoadCover(string coverFile)
-    {
-        if (string.IsNullOrEmpty(coverFile) || !File.Exists(coverFile))
-        {
-            return null;
-        }
-        try
-        {
-            return new BitmapImage(new Uri(coverFile));
-        }
-        catch
-        {
-            return null;
-        }
+        CurrentTitle.Text = _currentTrack.DisplayTitle;
+        CurrentArtist.Text = _currentTrack.DisplaySubtitle;
+        CoverImage.Source = CoverImageCache.Get(_currentTrack.CoverFile);
+        _app.Smtc?.UpdateTrack(_currentTrack);
     }
 
     private void OnQueueFinished()
     {
-        _current = null;
+        _currentTrack = null;
         PlayPauseButton.Content = new FontIcon { Glyph = "\uE768" };
-        _smtc?.SetState(0);
+        _app.Smtc?.SetState(0);
         PositionSlider.Value = 0;
         PositionText.Text = "0:00";
+        CurrentTitle.Text = _localization.T("not_playing");
+        CurrentArtist.Text = string.Empty;
+        CoverImage.Source = null;
     }
+
+    private void OnDeviceLost() =>
+        StatusText.Text = _localization.T("status_device_lost");
+
+    private void OnDeviceReopened() =>
+        StatusText.Text = _localization.T("status_device_reopened");
+
+    private void OnPlayerFailed(string message) =>
+        StatusText.Text = _localization.T("status_play_failed", message);
 
     private void OnTimerTick(DispatcherQueueTimer sender, object args)
     {
-        if (!_ready || _player is null)
+        if (_player is null)
         {
             return;
         }
@@ -242,21 +583,21 @@ public sealed partial class MainWindow : Window
         {
             Glyph = state == PlayingState ? "\uE769" : "\uE768"
         };
-        _smtc?.SetState(state);
+        _app.Smtc?.SetState(state);
 
         var (position, duration) = _player.Progress();
         if (duration <= 0)
         {
             return;
         }
-
         PositionSlider.Maximum = duration;
-        _updatingSlider = true;
+        var previousSuppress = _suppressUi;
+        _suppressUi = true;
         PositionSlider.Value = Math.Clamp(position, 0, duration);
-        _updatingSlider = false;
+        _suppressUi = previousSuppress;
         PositionText.Text = FormatTime(position);
         DurationText.Text = FormatTime(duration);
-        _smtc?.UpdateTimeline(position, duration);
+        _app.Smtc?.UpdateTimeline(position, duration);
     }
 
     private static string FormatTime(long milliseconds)
@@ -291,7 +632,7 @@ public sealed partial class MainWindow : Window
 
     private void OnPositionChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_updatingSlider || _player is null)
+        if (_suppressUi || _player is null)
         {
             return;
         }
@@ -300,23 +641,245 @@ public sealed partial class MainWindow : Window
 
     private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (_suppressUi)
+        {
+            return;
+        }
         _player?.SetVolume((int)e.NewValue);
+        _settings.Current.Volume = (int)e.NewValue;
+        QueueSave();
     }
 
     private void OnModeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_player is null || ModeCombo.SelectedIndex < 0)
+        if (_suppressUi || ModeCombo.SelectedIndex < 0)
         {
             return;
         }
-        _player.SetRepeatMode(ModeCombo.SelectedIndex);
+        _settings.Current.RepeatMode = ModeCombo.SelectedIndex;
+        _player?.SetRepeatMode(ModeCombo.SelectedIndex);
+        QueueSave();
     }
 
-    private void OnClosed(object sender, WindowEventArgs args)
+    private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
     {
-        _timer?.Stop();
-        _smtc?.Dispose();
-        _player?.Dispose();
-        _library?.Dispose();
+        if (_suppressUi || ThemeCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+        _settings.Current.Theme = ThemeCombo.SelectedIndex switch
+        {
+            1 => "light",
+            2 => "dark",
+            _ => "system"
+        };
+        ApplyTheme();
+        QueueSave();
+    }
+
+    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi || LanguageCombo.SelectedIndex < 0)
+        {
+            return;
+        }
+        _settings.Current.Language = LanguageCombo.SelectedIndex == 1 ? "en" : "zh";
+        _localization.SetLanguage(_settings.Current.Language);
+        ApplyLanguage();
+        QueueSave();
+    }
+
+    private void OnMiniClicked(object sender, RoutedEventArgs e) => _app.ToggleMiniPlayer();
+
+    private void QueueSave()
+    {
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private bool IsTextBoxFocused() =>
+        FocusManager.GetFocusedElement(RootGrid.XamlRoot) is TextBox;
+
+    private void OnPlayPauseShortcut(KeyboardAccelerator sender,
+                                     KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        _app.TogglePlayPause();
+    }
+
+    private void OnPreviousShortcut(KeyboardAccelerator sender,
+                                    KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsTextBoxFocused())
+        {
+            args.Handled = false;
+            return;
+        }
+        args.Handled = true;
+        _player?.Previous();
+    }
+
+    private void OnNextShortcut(KeyboardAccelerator sender,
+                                KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsTextBoxFocused())
+        {
+            args.Handled = false;
+            return;
+        }
+        args.Handled = true;
+        _player?.Next();
+    }
+
+    private void OnVolumeUpShortcut(KeyboardAccelerator sender,
+                                    KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsTextBoxFocused())
+        {
+            args.Handled = false;
+            return;
+        }
+        args.Handled = true;
+        VolumeSlider.Value = Math.Min(100, VolumeSlider.Value + 5);
+    }
+
+    private void OnVolumeDownShortcut(KeyboardAccelerator sender,
+                                      KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (IsTextBoxFocused())
+        {
+            args.Handled = false;
+            return;
+        }
+        args.Handled = true;
+        VolumeSlider.Value = Math.Max(0, VolumeSlider.Value - 5);
+    }
+
+    private void OnFocusSearchShortcut(KeyboardAccelerator sender,
+                                       KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        MainPivot.SelectedIndex = 0;
+        SearchBox.Focus(FocusState.Programmatic);
+    }
+
+    private void OnMiniShortcut(KeyboardAccelerator sender,
+                                KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        _app.ToggleMiniPlayer();
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+        }
+    }
+
+    private async void OnDrop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            return;
+        }
+
+        var deferral = e.GetDeferral();
+        try
+        {
+            var items = await e.DataView.GetStorageItemsAsync();
+            var folders = new List<string>();
+            var files = new List<string>();
+            foreach (var item in items)
+            {
+                var path = item.Path;
+                if (string.IsNullOrEmpty(path))
+                {
+                    continue;
+                }
+                if (item is StorageFolder)
+                {
+                    folders.Add(path);
+                }
+                else if (item is StorageFile)
+                {
+                    files.Add(path);
+                }
+            }
+
+            if (files.Count > 0)
+            {
+                files.Sort(StringComparer.OrdinalIgnoreCase);
+                _player?.PlayQueue(files, 0);
+            }
+            foreach (var folder in folders)
+            {
+                await ScanRootAsync(folder, silent: false);
+            }
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+    }
+
+    private void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        SaveRuntimeState();
+        if (!_app.Exiting)
+        {
+            args.Cancel = true;
+            sender.Hide();
+        }
+    }
+
+    private void OnClosed(object sender, WindowEventArgs args) => PrepareForExit();
+
+    public void SaveRuntimeState()
+    {
+        _settings.Current.Volume = (int)VolumeSlider.Value;
+        _settings.Current.RepeatMode = Math.Clamp(ModeCombo.SelectedIndex, 0, 3);
+
+        if (AppWindow.Presenter is OverlappedPresenter presenter &&
+            presenter.State != OverlappedPresenterState.Maximized)
+        {
+            var position = AppWindow.Position;
+            var size = AppWindow.Size;
+            if (size.Width >= 600 && size.Height >= 400)
+            {
+                _settings.Current.Window = new WindowGeometry
+                {
+                    X = position.X,
+                    Y = position.Y,
+                    Width = size.Width,
+                    Height = size.Height,
+                    Valid = true
+                };
+            }
+        }
+        _settings.Save(_settings.Current);
+    }
+
+    public void PrepareForExit()
+    {
+        if (_prepared)
+        {
+            return;
+        }
+        _prepared = true;
+        _timer.Stop();
+        _searchTimer.Stop();
+        _saveTimer.Stop();
+        _monitor.Dispose();
+
+        if (_player is not null)
+        {
+            _player.TrackChanged -= OnTrackChanged;
+            _player.QueueFinished -= OnQueueFinished;
+            _player.DeviceLost -= OnDeviceLost;
+            _player.DeviceReopened -= OnDeviceReopened;
+            _player.Failed -= OnPlayerFailed;
+        }
     }
 }

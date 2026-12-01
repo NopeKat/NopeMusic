@@ -49,6 +49,13 @@ Reuses the existing core and shell outputs instead of rebuilding them.
 .PARAMETER Tracks
 Library size for the cold start and idle passes. Defaults to 10000.
 
+.PARAMETER Albums
+How many albums the fixtures spread over. Defaults to 200. Zero drops all
+RIFF INFO tags, which also makes the album and artist views empty.
+
+.PARAMETER Artists
+How many artists the fixtures spread over. Defaults to 50.
+
 .PARAMETER IdleSeconds
 How long to wait before sampling idle memory. Defaults to 20.
 
@@ -63,7 +70,12 @@ CPU sampling window during playback. Defaults to 30.
 Length of the playback fixture. Must exceed $PlaySeconds plus slack.
 
 .PARAMETER NoWarmup
-Skips the throwaway first launch that warms the shell.
+Skips the throwaway launches that warm the loader and the file cache.
+
+.PARAMETER WarmupRuns
+How many throwaway launches to run first. Defaults to 3: on a freshly built
+exe the first launches are dominated by loader and antivirus work, and runs
+inside one session mostly measure how warm the cache already is.
 
 .PARAMETER Json
 Writes the result to this file. Defaults to build/perf/perf-<configuration>.json.
@@ -76,12 +88,15 @@ param(
   [string]$App,
   [ValidateSet("Debug", "Release")][string]$Configuration = "Release",
   [int]$Tracks = 10000,
+  [int]$Albums = 200,
+  [int]$Artists = 50,
   [int]$IdleSeconds = 20,
   [ValidateRange(1, 5)][int]$ColdRuns = 3,
   [int]$PlaySeconds = 30,
   [int]$LongTrackSeconds = 180,
   [int]$Timeout = 120,
   [switch]$NoWarmup,
+  [ValidateRange(1, 8)][int]$WarmupRuns = 3,
   [switch]$SkipBuild,
   [string]$Json,
   [switch]$Keep
@@ -158,9 +173,38 @@ $local = Join-Path $env:LOCALAPPDATA "NopeMusic"
 
 $existing = @(Get-ChildItem -LiteralPath $library -Filter "track*.wav" `
     -File -ErrorAction SilentlyContinue)
-if ($existing.Count -lt $Tracks) {
-  Write-Host "Generating $Tracks silent WAV fixtures in $library"
-  New-SilentWavLibrary -Directory $library -Count $Tracks | Out-Null
+
+# The fixture shape decides what the baseline can see: with no album or artist
+# tags the aggregate queries cost nothing and the album view stays empty. The
+# stamp keeps stale fixtures from silently measuring the wrong library.
+$stamp = [ordered]@{
+  tracks          = $Tracks
+  albums          = $Albums
+  artists         = $Artists
+  sampleRate      = 8000
+  durationSeconds = 0.1
+}
+$stampJson = $stamp | ConvertTo-Json -Compress
+$stampPath = Join-Path $library "fixtures.json"
+$stampCurrent = $false
+if (Test-Path -LiteralPath $stampPath) {
+  try {
+    $stampCurrent = ((Get-Content -LiteralPath $stampPath -Raw).Trim() -eq $stampJson)
+  }
+  catch {
+    $stampCurrent = $false
+  }
+}
+
+if ($existing.Count -lt $Tracks -or -not $stampCurrent) {
+  Write-Host ("Generating {0} tagged WAV fixtures ({1} albums, {2} artists) in {3}" -f `
+      $Tracks, $Albums, $Artists, $library)
+  if ($existing.Count -gt 0) {
+    Remove-Item -LiteralPath $library -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  New-SilentWavLibrary -Directory $library -Count $Tracks -Albums $Albums `
+    -Artists $Artists | Out-Null
+  Set-Content -LiteralPath $stampPath -Value $stampJson -Encoding utf8
 }
 
 $longTrack = Join-Path $playback "longtrack00000.wav"
@@ -272,6 +316,15 @@ function Invoke-Runner {
   return $result
 }
 
+function Get-Median {
+  param([object]$Values)
+  $sorted = @($Values | Sort-Object)
+  if ($sorted.Count -eq 0) {
+    return $null
+  }
+  return $sorted[[int][math]::Floor($sorted.Count / 2)]
+}
+
 # ------------------------------------------------------------------- passes
 
 $tracksIndexed = 0
@@ -287,15 +340,34 @@ try {
   $tracksIndexed = Initialize-Library $library
   Write-Host "indexed $tracksIndexed tracks"
   if (-not $NoWarmup) {
-    Invoke-Runner "cold" 1 | Out-Null
-    Write-Host "warm-up launch done"
+    for ($warm = 1; $warm -le $WarmupRuns; $warm++) {
+      Invoke-Runner "cold" 1 | Out-Null
+    }
+    Write-Host "warm-up launches done ($WarmupRuns)"
   }
   $coldStarts = New-Object System.Collections.Generic.List[double]
+  $inAppTracks = New-Object System.Collections.Generic.List[double]
+  $inAppViews = New-Object System.Collections.Generic.List[double]
+  $tracksPhase = New-Object System.Collections.Generic.List[double]
+  $viewsPhase = New-Object System.Collections.Generic.List[double]
   for ($run = 1; $run -le $ColdRuns; $run++) {
     $idle = if ($run -eq $ColdRuns) { $IdleSeconds } else { 0 }
     $result = Invoke-Runner "cold" $idle
     $coldStarts.Add([double]$result.coldStartMs) | Out-Null
-    Write-Host ("  run {0}: cold start {1:N0} ms" -f $run, $result.coldStartMs)
+    if ($null -ne $result.inAppTracksMs) {
+      $inAppTracks.Add([double]$result.inAppTracksMs) | Out-Null
+    }
+    if ($null -ne $result.inAppViewsMs) {
+      $inAppViews.Add([double]$result.inAppViewsMs) | Out-Null
+    }
+    if ($null -ne $result.tracksPhaseMs) {
+      $tracksPhase.Add([double]$result.tracksPhaseMs) | Out-Null
+    }
+    if ($null -ne $result.viewsPhaseMs) {
+      $viewsPhase.Add([double]$result.viewsPhaseMs) | Out-Null
+    }
+    Write-Host ("  run {0}: cold start {1:N0} ms, tracks ready {2:N0} ms" -f `
+        $run, $result.coldStartMs, $result.inAppTracksMs)
     if ($run -eq $ColdRuns) {
       $cold = $result
     }
@@ -304,8 +376,16 @@ try {
   $coldStartMs = $sorted[[int][math]::Floor($sorted.Count / 2)]
   $coldMinMs = $sorted[0]
   $coldMaxMs = $sorted[$sorted.Count - 1]
+  $inAppTracksMs = Get-Median $inAppTracks
+  $inAppViewsMs = Get-Median $inAppViews
+  $tracksPhaseMs = Get-Median $tracksPhase
+  $viewsPhaseMs = Get-Median $viewsPhase
   Write-Host ("cold start median {0:N0} ms, min {1:N0} ms, max {2:N0} ms" -f `
       $coldStartMs, $coldMinMs, $coldMaxMs)
+  Write-Host ("in app: tracks ready {0:N0} ms, views ready {1:N0} ms" -f `
+      $inAppTracksMs, $inAppViewsMs)
+  Write-Host ("in app: tracks phase {0:N0} ms, views phase {1:N0} ms" -f `
+      $tracksPhaseMs, $viewsPhaseMs)
   Write-Host ("last run phases: window {0:N0} ms, list {1:N0} ms" -f `
       $cold.windowMs, $cold.listMs)
   Write-Host ("idle private {0:N1} MB, idle working set {1:N1} MB" -f `
@@ -407,8 +487,8 @@ Write-Host ("memory   : {0} GB" -f $memoryGb)
 Write-Host ("os       : {0}" -f $osVersion)
 Write-Host ("build    : {0}" -f $Configuration)
 Write-Host ("app      : {0}" -f $appVersion)
-Write-Host ("library  : {0} tracks (cold/idle), {1} track (playback)" -f `
-    $tracksIndexed, $playTracks)
+Write-Host ("library  : {0} tracks over {1} albums / {2} artists" -f `
+    $tracksIndexed, $Albums, $Artists)
 Write-Host ""
 Write-Host "== baseline (CRAFTS 8.6) =="
 $rows | Format-Table -AutoSize -Wrap | Out-String -Width 100 | Write-Host
@@ -437,6 +517,8 @@ $record = [ordered]@{
   setup       = [ordered]@{
     configuration  = $Configuration
     tracks         = $tracksIndexed
+    albums         = $Albums
+    artists        = $Artists
     coldRuns       = $ColdRuns
     idleSeconds    = $IdleSeconds
     playSeconds    = $PlaySeconds
@@ -448,6 +530,10 @@ $record = [ordered]@{
     coldStartMinMs     = [math]::Round($coldMinMs, 0)
     coldStartMaxMs     = [math]::Round($coldMaxMs, 0)
     coldStartRuns      = @($coldStarts | ForEach-Object { [math]::Round($_, 0) })
+    inAppTracksMs      = if ($null -ne $inAppTracksMs) { [math]::Round($inAppTracksMs, 0) } else { $null }
+    inAppViewsMs       = if ($null -ne $inAppViewsMs) { [math]::Round($inAppViewsMs, 0) } else { $null }
+    tracksPhaseMs      = if ($null -ne $tracksPhaseMs) { [math]::Round($tracksPhaseMs, 0) } else { $null }
+    viewsPhaseMs       = if ($null -ne $viewsPhaseMs) { [math]::Round($viewsPhaseMs, 0) } else { $null }
     coldWindowMs       = [math]::Round($cold.windowMs, 0)
     coldListMs         = [math]::Round($cold.listMs, 0)
     idlePrivateMb      = [math]::Round($cold.idlePrivateMb, 1)

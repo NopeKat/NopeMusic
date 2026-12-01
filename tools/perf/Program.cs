@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
 
@@ -88,6 +89,7 @@ internal static class Program
 
     private static int RunCold(string executable, int idleSeconds, int timeout)
     {
+        var logOffset = CurrentLogLength();
         var stopwatch = Stopwatch.StartNew();
         using var process = Start(executable);
         if (process is null)
@@ -121,6 +123,17 @@ internal static class Program
             stopwatch.Stop();
             var coldMs = stopwatch.Elapsed.TotalMilliseconds;
 
+            // The shell logs its own startup phases; those numbers are taken
+            // inside the process and are far less noisy than UIA polling.
+            var inAppTracksMs = ReadLogValue(
+                "startup tracks ready .*? ms=(\\d+)", 2000, logOffset);
+            var inAppViewsMs = ReadLogValue(
+                "startup views ready .*? ms=(\\d+)", 2000, logOffset);
+            var tracksPhaseMs = ReadLogValue(
+                "startup tracks ready .*?phase_ms=(\\d+)", 500, logOffset);
+            var viewsPhaseMs = ReadLogValue(
+                "startup views ready .*?phase_ms=(\\d+)", 500, logOffset);
+
             // Let startup work (library load, silent rescan, GC) settle, then
             // sample the idle state on a quiet window.
             var settleSeconds = Math.Max(idleSeconds, 0);
@@ -137,6 +150,22 @@ internal static class Program
             Add("coldStartMs", coldMs);
             Add("windowMs", windowMs);
             Add("listMs", listMs);
+            if (inAppTracksMs.HasValue)
+            {
+                Add("inAppTracksMs", inAppTracksMs.Value);
+            }
+            if (inAppViewsMs.HasValue)
+            {
+                Add("inAppViewsMs", inAppViewsMs.Value);
+            }
+            if (tracksPhaseMs.HasValue)
+            {
+                Add("tracksPhaseMs", tracksPhaseMs.Value);
+            }
+            if (viewsPhaseMs.HasValue)
+            {
+                Add("viewsPhaseMs", viewsPhaseMs.Value);
+            }
             Add("idleWorkingSetMb", idleWorkingSet);
             Add("idlePrivateMb", idlePrivate);
             Add("idleCpuPercent", idleCpu);
@@ -450,6 +479,63 @@ internal static class Program
     private static void Log(string message)
     {
         Console.Error.WriteLine(message);
+    }
+
+    private static string LogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "NopeMusic", "logs", "nopemusic.log");
+
+    // Reads the most recent match of a log line written after logOffset, so a
+    // previous launch in the same pass cannot answer for the current one.
+    private static double? ReadLogValue(string pattern, int timeoutMs,
+                                        long logOffset)
+    {
+        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+        while (DateTime.UtcNow < deadline)
+        {
+            try
+            {
+                if (File.Exists(LogPath))
+                {
+                    using var stream = new FileStream(LogPath, FileMode.Open,
+                                                      FileAccess.Read,
+                                                      FileShare.ReadWrite);
+                    using var reader = new StreamReader(stream);
+                    var text = reader.ReadToEnd();
+                    var start = text.Length < logOffset ? 0 : (int)logOffset;
+                    var matches = Regex.Matches(text.Substring(start), pattern);
+                    if (matches.Count > 0)
+                    {
+                        var value = matches[matches.Count - 1].Groups[1].Value;
+                        if (double.TryParse(value, NumberStyles.Integer,
+                                            CultureInfo.InvariantCulture,
+                                            out var parsed))
+                        {
+                            return parsed;
+                        }
+                    }
+                }
+            }
+            catch (IOException)
+            {
+                // The writer may be flushing; retry until the deadline.
+            }
+            Thread.Sleep(50);
+        }
+        return null;
+    }
+
+    private static long CurrentLogLength()
+    {
+        try
+        {
+            var info = new FileInfo(LogPath);
+            return info.Exists ? info.Length : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
     }
 
     private static string SafeName(AutomationElement? element)

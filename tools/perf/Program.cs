@@ -70,21 +70,95 @@ internal static class Program
         {
             return Fail(mode, $"app not found: {executable}");
         }
-        if (mode is not ("cold" or "play"))
+        if (mode is not ("cold" or "play" or "layout"))
         {
             return Fail(mode, $"unknown mode: {mode}");
         }
 
         try
         {
-            return mode == "cold"
-                ? RunCold(executable, seconds, timeout)
-                : RunPlay(executable, seconds, timeout);
+            return mode switch
+            {
+                "cold" => RunCold(executable, seconds, timeout),
+                "play" => RunPlay(executable, seconds, timeout),
+                "layout" => RunLayout(executable, timeout),
+                _ => Fail(mode, $"unknown mode: {mode}")
+            };
         }
         catch (Exception exception)
         {
             return Fail(mode, exception.Message);
         }
+    }
+
+    // Dumps the geometry of the named controls so a layout change can be
+    // checked without a screenshot: everything has to sit inside the window
+    // and the rows have to stay in order.
+    private static int RunLayout(string executable, int timeout)
+    {
+        using var process = Start(executable);
+        if (process is null)
+        {
+            return Fail("layout", "process did not start");
+        }
+
+        try
+        {
+            var window = WaitForWindow(process, timeout);
+            if (window is null)
+            {
+                return Fail("layout", "main window not found");
+            }
+            if (WaitForElement(window, "TrackList", timeout) is not null)
+            {
+                var list = WaitForElement(window, "TrackList", timeout);
+                if (list is not null)
+                {
+                    WaitForChild(list, ControlType.ListItem, timeout);
+                }
+            }
+            else
+            {
+                return Fail("layout", "track list missing");
+            }
+            Thread.Sleep(500);
+
+            var ids = new[]
+            {
+                "ScanButton", "SearchBox", "CountText", "SettingsButton",
+                "MiniButton", "StatusText", "TrackList", "CurrentTitle",
+                "PreviousButton", "PlayPauseButton", "NextButton",
+                "MuteButton", "VolumeSlider", "ModeCombo", "PositionSlider",
+                "PositionText"
+            };
+
+            WriteJson("layout");
+            AppendPair("window", Rect(window));
+            foreach (var id in ids)
+            {
+                var element = WaitForElement(window, id, 2);
+                if (element is not null)
+                {
+                    AppendPair(id, Rect(element));
+                }
+            }
+            Add("ok", true);
+            Flush();
+            return 0;
+        }
+        finally
+        {
+            Kill(process);
+        }
+    }
+
+    private static string Rect(AutomationElement element)
+    {
+        var rect = element.Current.BoundingRectangle;
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "{{\"x\":{0:0},\"y\":{1:0},\"w\":{2:0},\"h\":{3:0}}}",
+            rect.X, rect.Y, rect.Width, rect.Height);
     }
 
     private static int RunCold(string executable, int idleSeconds, int timeout)

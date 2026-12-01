@@ -1,5 +1,6 @@
 #include "audio_decoder.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -46,6 +47,13 @@ struct AudioDecoder::Impl {
 
   std::vector<float> pending;
   std::size_t pending_offset_frames = 0;
+
+  // Container duration is the authoritative gapless end point. AAC decoders
+  // emit whole 1024-sample blocks, including trailing padding, so cap the
+  // stream at the declared duration. The decoder already applies the packet
+  // skip-samples side data for the encoder priming block.
+  std::int64_t frame_limit = -1;
+  std::int64_t frames_emitted = 0;
 
   bool input_eof = false;
   bool flush_sent = false;
@@ -237,6 +245,7 @@ bool AppendFrame(AudioDecoder::Impl* impl) {
           begin + static_cast<std::ptrdiff_t>(drop_frames * channels));
     }
   }
+
   return true;
 }
 
@@ -382,6 +391,11 @@ nopemusic_status AudioDecoder::Open(const char* path, AudioInfo* info) {
                                       AVRational{1, 1000});
   }
 
+  if (impl_->duration_ms > 0) {
+    impl_->frame_limit =
+        impl_->duration_ms * impl_->sample_rate / 1000;
+  }
+
   info->sample_rate = impl_->sample_rate;
   info->channel_count = impl_->channel_count;
   info->duration_ms = impl_->duration_ms;
@@ -405,18 +419,33 @@ nopemusic_status AudioDecoder::Read(float* destination,
   if (max_frames == 0) {
     return NOPEMUSIC_OK;
   }
+  if (impl_->frame_limit >= 0 &&
+      impl_->frames_emitted >= impl_->frame_limit) {
+    return NOPEMUSIC_OK;
+  }
 
   const std::size_t channels = static_cast<std::size_t>(impl_->channel_count);
 
   while (true) {
     const std::size_t available = impl_->PendingFrames();
     if (available > 0) {
-      const std::size_t take = available < max_frames ? available : max_frames;
+      std::size_t take = available < max_frames ? available : max_frames;
+      if (impl_->frame_limit >= 0) {
+        const std::int64_t remaining =
+            impl_->frame_limit - impl_->frames_emitted;
+        if (remaining <= 0) {
+          return NOPEMUSIC_OK;
+        }
+        if (take > static_cast<std::size_t>(remaining)) {
+          take = static_cast<std::size_t>(remaining);
+        }
+      }
       std::memcpy(destination,
                   impl_->pending.data() +
                       impl_->pending_offset_frames * channels,
                   take * channels * sizeof(float));
       impl_->pending_offset_frames += take;
+      impl_->frames_emitted += static_cast<std::int64_t>(take);
       *frames_out = take;
       return NOPEMUSIC_OK;
     }
@@ -532,6 +561,7 @@ nopemusic_status AudioDecoder::Seek(std::int64_t position_ms) {
 
   impl_->pending.clear();
   impl_->pending_offset_frames = 0;
+  impl_->frames_emitted = position_ms * impl_->sample_rate / 1000;
   impl_->input_eof = false;
   impl_->flush_sent = false;
   impl_->decoder_done = false;
@@ -568,6 +598,8 @@ void AudioDecoder::Close() {
   impl_->codec_name.clear();
   impl_->pending.clear();
   impl_->pending_offset_frames = 0;
+  impl_->frame_limit = -1;
+  impl_->frames_emitted = 0;
   impl_->input_eof = false;
   impl_->flush_sent = false;
   impl_->decoder_done = false;

@@ -111,6 +111,23 @@ NOPE_TEST(streams_until_end_of_file) {
   NOPE_CHECK(total_frames < 45100);
 }
 
+NOPE_TEST(m4a_trims_priming_and_padding) {
+  const std::string path = ToUtf8(FixturePath("sine_1s.m4a"));
+  nope::music::AudioDecoder decoder;
+  nope::music::DecodedAudio audio;
+  NOPE_CHECK_EQ(decoder.DecodeFile(path.c_str(), &audio), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(audio.sample_rate, 44100);
+  NOPE_CHECK_EQ(audio.channel_count, 2);
+  NOPE_CHECK_EQ(audio.duration_ms, 1000);
+
+  const std::size_t frames =
+      audio.samples.size() / static_cast<std::size_t>(audio.channel_count);
+  const std::size_t expected = static_cast<std::size_t>(
+      audio.duration_ms * audio.sample_rate / 1000);
+  NOPE_CHECK_EQ(expected, std::size_t{44100});
+  NOPE_CHECK_EQ(frames, expected);
+}
+
 NOPE_TEST(decodes_metadata_and_samples) {
   const std::string path = ToUtf8(FixturePath("sine_1s.flac"));
   nope::music::AudioDecoder decoder;

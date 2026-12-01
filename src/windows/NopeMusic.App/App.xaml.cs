@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +12,7 @@ namespace NopeMusic.App;
 public partial class App : Application
 {
     private const string ActivationPipe = "NopeMusic.Activate";
+    private static readonly DateTime ProcessStart = ReadProcessStart();
 
     private Mutex? _mutex;
     private DispatcherQueue? _dispatcher;
@@ -44,6 +46,24 @@ public partial class App : Application
     public bool Exiting { get; private set; }
 
     public string? StartupError { get; private set; }
+
+    // Milliseconds since the process was created. Logged around the startup
+    // phases so the performance baseline has an in-process number instead of
+    // only what UI Automation can observe from the outside.
+    public static long StartupElapsedMs =>
+        (long)(DateTime.Now - ProcessStart).TotalMilliseconds;
+
+    private static DateTime ReadProcessStart()
+    {
+        try
+        {
+            return Process.GetCurrentProcess().StartTime;
+        }
+        catch
+        {
+            return DateTime.Now;
+        }
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

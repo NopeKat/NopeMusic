@@ -34,7 +34,7 @@ public sealed partial class MainWindow : Window
     private readonly FolderMonitorService _monitor;
     private readonly LocalizationService _localization = LocalizationService.Instance;
 
-    private readonly ObservableCollection<TrackItem> _visibleTracks = new();
+    private IReadOnlyList<TrackItem> _visibleTracks = Array.Empty<TrackItem>();
     private readonly ObservableCollection<AlbumItem> _albums = new();
     private readonly ObservableCollection<ArtistItem> _artists = new();
 
@@ -280,6 +280,7 @@ public sealed partial class MainWindow : Window
 
         // Tracks first: the list is what makes the shell usable, so filling it
         // must not wait for the album and artist aggregates.
+        var tracksPhase = Stopwatch.StartNew();
         var tracks = await Task.Run(library.LoadAll);
         if (generation != _loadGeneration)
         {
@@ -293,9 +294,14 @@ public sealed partial class MainWindow : Window
         }
         RefreshVisibleTracks();
         CountText.Text = _localization.T("track_count", _allTracks.Count);
+        tracksPhase.Stop();
+        _app.Log?.Info(
+            $"shell: startup tracks ready tracks={_allTracks.Count} " +
+            $"ms={App.StartupElapsedMs} phase_ms={tracksPhase.ElapsedMilliseconds}");
 
         // Albums and artists only feed their own views. Loading them after the
         // list is on screen keeps a large library off the first usable frame.
+        var viewsPhase = Stopwatch.StartNew();
         var aggregates = await Task.Run(() => (
             Albums: library.LoadAlbums(),
             Artists: library.LoadArtists()));
@@ -307,9 +313,11 @@ public sealed partial class MainWindow : Window
         _allAlbums = aggregates.Albums;
         _allArtists = aggregates.Artists;
         RebuildAggregateViews();
+        viewsPhase.Stop();
         _app.Log?.Info(
-            $"shell: views loaded tracks={_allTracks.Count} " +
-            $"albums={_allAlbums.Count} artists={_allArtists.Count}");
+            $"shell: startup views ready albums={_allAlbums.Count} " +
+            $"artists={_allArtists.Count} ms={App.StartupElapsedMs} " +
+            $"phase_ms={viewsPhase.ElapsedMilliseconds}");
     }
 
     private void RebuildAggregateViews()
@@ -360,14 +368,22 @@ public sealed partial class MainWindow : Window
         }
 
         var selectedPath = (TrackList.SelectedItem as TrackItem)?.Path;
-        _visibleTracks.Clear();
+
+        // Swap the whole source in one assignment instead of adding rows one by
+        // one: a 1万 track library spends about 0.1 s in CollectionChanged
+        // notifications alone, and the list is rebuilt on every filter change
+        // anyway. The capacity hint also avoids the growth copies.
+        var visible = new List<TrackItem>(_allTracks.Count);
         foreach (var track in query)
         {
-            _visibleTracks.Add(track);
+            visible.Add(track);
         }
+        _visibleTracks = visible;
+        TrackList.ItemsSource = visible;
+
         if (selectedPath is not null)
         {
-            var selected = _visibleTracks.FirstOrDefault(track =>
+            var selected = visible.FirstOrDefault(track =>
                 string.Equals(track.Path, selectedPath, StringComparison.OrdinalIgnoreCase));
             if (selected is not null)
             {

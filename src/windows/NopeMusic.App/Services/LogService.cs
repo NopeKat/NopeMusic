@@ -23,9 +23,7 @@ public sealed class LogService : IDisposable, LogRelay
 
     public LogService()
     {
-        var local = Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData);
-        var directory = Path.Combine(local, "NopeMusic", "logs");
+        var directory = Path.Combine(PortablePaths.LocalRoot, "NopeMusic", "logs");
         Directory.CreateDirectory(directory);
         _filePath = Path.Combine(directory, "nopemusic.log");
         RotateIfNeeded();

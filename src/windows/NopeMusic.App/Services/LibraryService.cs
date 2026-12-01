@@ -21,8 +21,7 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
 
     public LibraryService()
     {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        RootDirectory = Path.Combine(localAppData, "NopeMusic");
+        RootDirectory = Path.Combine(PortablePaths.LocalRoot, "NopeMusic");
         CacheDirectory = Path.Combine(RootDirectory, "cache");
         Directory.CreateDirectory(RootDirectory);
         Directory.CreateDirectory(CacheDirectory);

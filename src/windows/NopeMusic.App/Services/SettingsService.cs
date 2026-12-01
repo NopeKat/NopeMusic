@@ -56,8 +56,7 @@ public sealed class SettingsService
 
     public static SettingsService Load()
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var directory = Path.Combine(appData, "NopeMusic");
+        var directory = Path.Combine(PortablePaths.RoamingRoot, "NopeMusic");
         Directory.CreateDirectory(directory);
         var filePath = Path.Combine(directory, "settings.json");
 

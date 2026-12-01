@@ -324,7 +324,9 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
             Album = ReadUtf8(info->Album),
             Path = ReadUtf8(info->Path),
             CoverFile = ReadUtf8(info->CoverFile),
-            DurationMs = info->DurationMs
+            DurationMs = info->DurationMs,
+            TrackNo = info->TrackNo,
+            DiscNo = info->DiscNo
         };
     }
 

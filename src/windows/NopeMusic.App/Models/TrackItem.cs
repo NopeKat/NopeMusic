@@ -17,6 +17,8 @@ public sealed class TrackItem : INotifyPropertyChanged
     public string Path { get; init; } = string.Empty;
     public string CoverFile { get; init; } = string.Empty;
     public long DurationMs { get; init; }
+    public int TrackNo { get; init; }
+    public int DiscNo { get; init; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -53,6 +55,19 @@ public sealed class TrackItem : INotifyPropertyChanged
                 return $"{Artist} · {Album}";
             }
             return string.IsNullOrWhiteSpace(Artist) ? Album : Artist;
+        }
+    }
+
+    /// <summary>Disc and track number for album listings; empty when unknown.</summary>
+    public string TrackNumberText
+    {
+        get
+        {
+            if (TrackNo <= 0)
+            {
+                return string.Empty;
+            }
+            return DiscNo > 0 ? $"{DiscNo}.{TrackNo:00}" : TrackNo.ToString();
         }
     }
 

@@ -52,8 +52,8 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer _refreshTimer;
     private int _lastUiState = -1;
 
-    private AlbumItem? _albumFilter;
-    private string? _artistFilter;
+    private IReadOnlyList<TrackItem> _albumDetailTracks = Array.Empty<TrackItem>();
+    private IReadOnlyList<TrackItem> _artistDetailTracks = Array.Empty<TrackItem>();
     private string _searchText = string.Empty;
     private TrackItem? _currentTrack;
     private LyricsDocument _lyrics = LyricsDocument.Empty;
@@ -391,13 +391,12 @@ public sealed partial class MainWindow : Window
         QueueSave();
     }
 
-    // Status, filter and scan state share one strip; it collapses so an idle
-    // window keeps no empty band under the toolbar.
+    // Status and scan state share one strip; it collapses so an idle window
+    // keeps no empty band under the toolbar.
     private void UpdateInfoBar()
     {
         var busy = _scanVisible || !string.IsNullOrEmpty(StatusText.Text);
-        var filtered = _albumFilter is not null || _artistFilter is not null;
-        InfoBar.Visibility = busy || filtered
+        InfoBar.Visibility = busy
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -416,7 +415,6 @@ public sealed partial class MainWindow : Window
         AlbumsPage.Header = TabHeader(_localization.T("albums"));
         ArtistsPage.Header = TabHeader(_localization.T("artists"));
         LyricsPage.Header = TabHeader(_localization.T("lyrics"));
-        ClearFilterText.Text = _localization.T("clear_filter");
         CancelScanText.Text = _localization.T("cancel_scan");
         PlaySelectedMenuItem.Text = _localization.T("play_selected");
         PlayNextMenuItem.Text = _localization.T("play_next");
@@ -457,11 +455,17 @@ public sealed partial class MainWindow : Window
         SetName(ModeCombo, "play_mode");
         SetName(OutputDeviceCombo, "output_device");
         SetName(PositionSlider, "seek");
-        SetName(ClearFilterButton, "clear_filter");
         SetName(CancelScanButton, "cancel_scan");
         SetName(TrackList, "tracks");
         SetName(AlbumGrid, "albums");
         SetName(ArtistList, "artists");
+
+        AlbumBackButton.Content = _localization.T("back");
+        AlbumPlayAllButton.Content = _localization.T("play_all");
+        AlbumEnqueueButton.Content = _localization.T("add_all_to_queue");
+        ArtistBackButton.Content = _localization.T("back");
+        ArtistPlayAllButton.Content = _localization.T("play_all");
+        ArtistEnqueueButton.Content = _localization.T("add_all_to_queue");
 
         RebuildCombo(ThemeCombo, new[]
         {
@@ -509,7 +513,6 @@ public sealed partial class MainWindow : Window
         {
             CurrentTitle.Text = _localization.T("not_playing");
         }
-        UpdateFilterBar();
         RebuildCollectionViews();
         _app.Mini?.ApplyLanguage();
     }
@@ -608,20 +611,6 @@ public sealed partial class MainWindow : Window
     {
         IEnumerable<TrackItem> query = _allTracks;
 
-        if (_albumFilter is not null)
-        {
-            query = query.Where(track =>
-                string.Equals(track.Album, _albumFilter.Name,
-                              StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(track.Artist, _albumFilter.AlbumArtist,
-                              StringComparison.OrdinalIgnoreCase));
-        }
-        if (_artistFilter is not null)
-        {
-            query = query.Where(track =>
-                string.Equals(track.Artist, _artistFilter,
-                              StringComparison.OrdinalIgnoreCase));
-        }
         if (!string.IsNullOrWhiteSpace(_searchText))
         {
             var term = _searchText.Trim();
@@ -655,28 +644,11 @@ public sealed partial class MainWindow : Window
                 TrackList.SelectedItem = selected;
             }
         }
-        UpdateFilterBar();
     }
 
     private static bool Contains(string value, string term) =>
         !string.IsNullOrEmpty(value) &&
         value.Contains(term, StringComparison.OrdinalIgnoreCase);
-
-    private void UpdateFilterBar()
-    {
-        var filtered = _albumFilter is not null || _artistFilter is not null;
-        if (!filtered)
-        {
-            FilterText.Text = string.Empty;
-            ClearFilterButton.Visibility = Visibility.Collapsed;
-            UpdateInfoBar();
-            return;
-        }
-        var name = _albumFilter?.Name ?? _artistFilter ?? string.Empty;
-        FilterText.Text = _localization.T("filter_label", name);
-        ClearFilterButton.Visibility = Visibility.Visible;
-        UpdateInfoBar();
-    }
 
     private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
     {
@@ -1126,31 +1098,51 @@ public sealed partial class MainWindow : Window
         _searchTimer.Start();
     }
 
-    private void OnClearFilterClicked(object sender, RoutedEventArgs e)
-    {
-        _albumFilter = null;
-        _artistFilter = null;
-        _searchText = string.Empty;
-        _suppressUi = true;
-        SearchBox.Text = string.Empty;
-        _suppressUi = false;
-        RefreshVisibleTracks();
-    }
+    // ---- Album and artist details ---------------------------------------
 
+    // The detail replaces the grid instead of filtering the tracks page: the
+    // album order (disc, then track number) is the point of the view.
     private void OnAlbumItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is not AlbumItem album)
         {
             return;
         }
-        _albumFilter = album;
-        _artistFilter = null;
-        _searchText = string.Empty;
-        _suppressUi = true;
-        SearchBox.Text = string.Empty;
-        _suppressUi = false;
-        RefreshVisibleTracks();
-        MainPivot.SelectedIndex = 0;
+
+        var tracks = _allTracks
+            .Where(track =>
+                string.Equals(track.Album, album.Name,
+                              StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(track.Artist, album.AlbumArtist,
+                              StringComparison.OrdinalIgnoreCase))
+            .OrderBy(track => track.DiscNo)
+            .ThenBy(track => track.TrackNo)
+            .ThenBy(track => track.DisplayTitle,
+                    StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        _albumDetailTracks = tracks;
+
+        AlbumDetailTitle.Text = album.Name;
+        AlbumDetailSubtitle.Text = string.IsNullOrWhiteSpace(album.AlbumArtist)
+            ? _localization.T("unknown_artist")
+            : album.AlbumArtist;
+        AlbumDetailCount.Text = album.Year > 0
+            ? _localization.T("album_summary", tracks.Count, album.Year)
+            : _localization.T("track_count", tracks.Count);
+        AlbumDetailCover.Source = CoverImageCache.Get(album.CoverFile);
+        AlbumTrackList.ItemsSource = tracks;
+        AlbumPlayAllButton.IsEnabled = tracks.Count > 0;
+        AlbumEnqueueButton.IsEnabled = tracks.Count > 0;
+
+        AlbumGrid.Visibility = Visibility.Collapsed;
+        AlbumDetailPanel.Visibility = Visibility.Visible;
+    }
+
+    private void OnAlbumBackClicked(object sender, RoutedEventArgs e)
+    {
+        AlbumDetailPanel.Visibility = Visibility.Collapsed;
+        AlbumGrid.Visibility = Visibility.Visible;
+        _albumDetailTracks = Array.Empty<TrackItem>();
     }
 
     private void OnArtistItemClick(object sender, ItemClickEventArgs e)
@@ -1159,14 +1151,108 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        _albumFilter = null;
-        _artistFilter = artist.Name;
-        _searchText = string.Empty;
-        _suppressUi = true;
-        SearchBox.Text = string.Empty;
-        _suppressUi = false;
-        RefreshVisibleTracks();
-        MainPivot.SelectedIndex = 0;
+
+        var tracks = _allTracks
+            .Where(track => string.Equals(track.Artist, artist.Name,
+                                          StringComparison.OrdinalIgnoreCase))
+            .OrderBy(track => track.Album,
+                     StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(track => track.DiscNo)
+            .ThenBy(track => track.TrackNo)
+            .ToList();
+        _artistDetailTracks = tracks;
+        var albums = tracks
+            .Select(track => track.Album)
+            .Distinct(StringComparer.CurrentCultureIgnoreCase)
+            .Count();
+
+        ArtistDetailTitle.Text = artist.Name;
+        ArtistDetailCount.Text = _localization.T("artist_summary", tracks.Count,
+                                                 albums);
+        ArtistTrackList.ItemsSource = tracks;
+        ArtistPlayAllButton.IsEnabled = tracks.Count > 0;
+        ArtistEnqueueButton.IsEnabled = tracks.Count > 0;
+
+        ArtistList.Visibility = Visibility.Collapsed;
+        ArtistDetailPanel.Visibility = Visibility.Visible;
+    }
+
+    private void OnArtistBackClicked(object sender, RoutedEventArgs e)
+    {
+        ArtistDetailPanel.Visibility = Visibility.Collapsed;
+        ArtistList.Visibility = Visibility.Visible;
+        _artistDetailTracks = Array.Empty<TrackItem>();
+    }
+
+    private void OnAlbumPlayAllClicked(object sender, RoutedEventArgs e) =>
+        PlayTracks(_albumDetailTracks);
+
+    private void OnAlbumEnqueueClicked(object sender, RoutedEventArgs e) =>
+        EnqueueTracks(_albumDetailTracks, playNext: false);
+
+    private void OnArtistPlayAllClicked(object sender, RoutedEventArgs e) =>
+        PlayTracks(_artistDetailTracks);
+
+    private void OnArtistEnqueueClicked(object sender, RoutedEventArgs e) =>
+        EnqueueTracks(_artistDetailTracks, playNext: false);
+
+    private void OnDetailTrackDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        if (sender is not ListView list || list.SelectedItem is not TrackItem track)
+        {
+            return;
+        }
+        if (list.ItemsSource is not IEnumerable<TrackItem> source)
+        {
+            return;
+        }
+        var tracks = source.ToList();
+        var index = tracks.IndexOf(track);
+        if (index >= 0)
+        {
+            PlayTracksFrom(tracks, index);
+        }
+    }
+
+    // Enter plays the selection and Delete removes it, matching the main list,
+    // so the detail view does not need its own context menu.
+    private void OnDetailTrackListKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (sender is not ListView list)
+        {
+            return;
+        }
+        if (e.Key == Windows.System.VirtualKey.Enter)
+        {
+            e.Handled = true;
+            if (list.SelectedItem is TrackItem track &&
+                list.ItemsSource is IEnumerable<TrackItem> source)
+            {
+                var tracks = source.ToList();
+                var index = tracks.IndexOf(track);
+                if (index >= 0)
+                {
+                    PlayTracksFrom(tracks, index);
+                }
+            }
+        }
+        else if (e.Key == Windows.System.VirtualKey.Delete)
+        {
+            e.Handled = true;
+            var removed = new List<TrackItem>();
+            foreach (var item in list.SelectedItems)
+            {
+                if (item is TrackItem track)
+                {
+                    removed.Add(track);
+                }
+            }
+            if (removed.Count == 0 && list.SelectedItem is TrackItem single)
+            {
+                removed.Add(single);
+            }
+            RemoveTracks(removed);
+        }
     }
 
     private void OnTrackDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
@@ -1344,7 +1430,9 @@ public sealed partial class MainWindow : Window
             Album = candidate.Album,
             Path = track.Path,
             CoverFile = track.CoverFile,
-            DurationMs = track.DurationMs
+            DurationMs = track.DurationMs,
+            TrackNo = track.TrackNo,
+            DiscNo = track.DiscNo
         };
         _allTracks[index] = updated;
         if (ReferenceEquals(_currentTrack, track))
@@ -1355,13 +1443,17 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void EnqueueSelected(bool playNext)
+    private void EnqueueSelected(bool playNext) =>
+        EnqueueTracks(SelectedTracks(), playNext);
+
+    // Shared by the context menu and the album/artist header buttons: appends
+    // the tracks, or starts playing when nothing is queued yet.
+    private void EnqueueTracks(IReadOnlyList<TrackItem> tracks, bool playNext)
     {
         if (_player is null)
         {
             return;
         }
-        var tracks = SelectedTracks();
         var paths = tracks
             .Where(track => !string.IsNullOrEmpty(track.Path))
             .Select(track => track.Path)
@@ -1481,7 +1573,12 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void PlayTracks(IReadOnlyList<TrackItem> tracks)
+    private void PlayTracks(IReadOnlyList<TrackItem> tracks) =>
+        PlayTracksFrom(tracks, 0);
+
+    // startIndex lets a detail list start at the double-clicked row while the
+    // whole album (or artist) stays in the queue.
+    private void PlayTracksFrom(IReadOnlyList<TrackItem> tracks, int startIndex)
     {
         if (_player is null)
         {
@@ -1497,8 +1594,8 @@ public sealed partial class MainWindow : Window
         }
         try
         {
-            _player.PlayQueue(paths, 0);
-            SetQueueState(paths, 0);
+            _player.PlayQueue(paths, startIndex);
+            SetQueueState(paths, startIndex);
         }
         catch (Exception exception)
         {

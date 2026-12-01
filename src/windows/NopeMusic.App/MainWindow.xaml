@@ -204,34 +204,17 @@
               ColumnSpacing="8"
               Visibility="Collapsed">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="FilterText"
-                       Style="{StaticResource CaptionTextBlockStyle}"
-                       VerticalAlignment="Center" />
-
-            <Button x:Name="ClearFilterButton"
-                    Grid.Column="1"
-                    Click="OnClearFilterClicked"
-                    Padding="8,2"
-                    Visibility="Collapsed"
-                    AutomationProperties.AutomationId="ClearFilterButton">
-                <TextBlock x:Name="ClearFilterText"
-                           Style="{StaticResource CaptionTextBlockStyle}" />
-            </Button>
-
             <TextBlock x:Name="StatusText"
-                       Grid.Column="2"
                        Style="{StaticResource CaptionTextBlockStyle}"
                        VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"
                        AutomationProperties.AutomationId="StatusText" />
 
-            <StackPanel Grid.Column="3"
+            <StackPanel Grid.Column="1"
                         Orientation="Horizontal"
                         Spacing="8"
                         VerticalAlignment="Center">
@@ -337,63 +320,233 @@
             </PivotItem>
 
             <PivotItem x:Name="AlbumsPage">
-                <GridView x:Name="AlbumGrid"
-                          IsItemClickEnabled="True"
-                          ItemClick="OnAlbumItemClick"
-                          AutomationProperties.AutomationId="AlbumGrid">
-                    <GridView.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Width="160" Spacing="4" Margin="0,0,12,16">
-                                <Border Height="160"
-                                        CornerRadius="4"
-                                        Background="{ThemeResource ControlFillColorDefaultBrush}">
-                                    <Grid>
-                                        <FontIcon Glyph="&#xE8D6;"
-                                                  FontSize="32"
-                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                        <Image Source="{Binding CoverSource}"
-                                               Stretch="UniformToFill" />
-                                    </Grid>
-                                </Border>
-                                <TextBlock Text="{Binding Name}"
-                                           Style="{StaticResource BodyTextBlockStyle}"
-                                           TextTrimming="CharacterEllipsis"
-                                           MaxLines="1"
-                                           Margin="0,4,0,0" />
-                                <TextBlock Text="{Binding DisplayArtist}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           TextTrimming="CharacterEllipsis"
-                                           MaxLines="1" />
-                                <TextBlock Text="{Binding CountText}"
+                <Grid>
+                    <GridView x:Name="AlbumGrid"
+                              IsItemClickEnabled="True"
+                              ItemClick="OnAlbumItemClick"
+                              AutomationProperties.AutomationId="AlbumGrid">
+                        <GridView.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Width="160" Spacing="4" Margin="0,0,12,16">
+                                    <Border Height="160"
+                                            CornerRadius="4"
+                                            Background="{ThemeResource ControlFillColorDefaultBrush}">
+                                        <Grid>
+                                            <FontIcon Glyph="&#xE8D6;"
+                                                      FontSize="32"
+                                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                            <Image Source="{Binding CoverSource}"
+                                                   Stretch="UniformToFill" />
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Text="{Binding Name}"
+                                               Style="{StaticResource BodyTextBlockStyle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxLines="1"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding DisplayArtist}"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               MaxLines="1" />
+                                    <TextBlock Text="{Binding CountText}"
+                                               Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridView.ItemTemplate>
+                    </GridView>
+
+                    <!-- Album detail replaces the grid instead of filtering the
+                         tracks page, so the full track order stays visible. -->
+                    <Grid x:Name="AlbumDetailPanel"
+                          RowSpacing="12"
+                          Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Button x:Name="AlbumBackButton"
+                                Click="OnAlbumBackClicked"
+                                Padding="10,4"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="AlbumBackButton" />
+
+                        <Grid Grid.Row="1" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Width="120"
+                                    Height="120"
+                                    CornerRadius="4"
+                                    Background="{ThemeResource ControlFillColorDefaultBrush}">
+                                <Grid>
+                                    <FontIcon Glyph="&#xE8D6;"
+                                              FontSize="28"
+                                              Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    <Image x:Name="AlbumDetailCover" Stretch="UniformToFill" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Grid.Column="1"
+                                        VerticalAlignment="Center"
+                                        Spacing="4">
+                                <TextBlock x:Name="AlbumDetailTitle"
+                                           Style="{StaticResource SubtitleTextBlockStyle}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="AlbumDetailSubtitle"
+                                           Style="{StaticResource CaptionTextBlockStyle}" />
+                                <TextBlock x:Name="AlbumDetailCount"
                                            Style="{StaticResource CaptionTextBlockStyle}" />
                             </StackPanel>
-                        </DataTemplate>
-                    </GridView.ItemTemplate>
-                </GridView>
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        VerticalAlignment="Center">
+                                <Button x:Name="AlbumPlayAllButton"
+                                        Click="OnAlbumPlayAllClicked"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        AutomationProperties.AutomationId="AlbumPlayAllButton" />
+                                <Button x:Name="AlbumEnqueueButton"
+                                        Click="OnAlbumEnqueueClicked"
+                                        AutomationProperties.AutomationId="AlbumEnqueueButton" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ListView x:Name="AlbumTrackList"
+                                  Grid.Row="2"
+                                  SelectionMode="Extended"
+                                  Padding="0"
+                                  DoubleTapped="OnDetailTrackDoubleTapped"
+                                  KeyDown="OnDetailTrackListKeyDown"
+                                  AutomationProperties.AutomationId="AlbumTrackList">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding TrackNumberText}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   VerticalAlignment="Center"
+                                                   TextAlignment="Right" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding DisplayTitle}"
+                                                   Style="{StaticResource BodyTextBlockStyle}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2"
+                                                   Text="{Binding DurationText}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </Grid>
             </PivotItem>
 
             <PivotItem x:Name="ArtistsPage">
-                <ListView x:Name="ArtistList"
-                          IsItemClickEnabled="True"
-                          ItemClick="OnArtistItemClick"
-                          AutomationProperties.AutomationId="ArtistList">
-                    <ListView.ItemTemplate>
-                        <DataTemplate>
-                            <Grid ColumnSpacing="12" Padding="0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding DisplayName}"
-                                           Style="{StaticResource BodyTextBlockStyle}"
+                <Grid>
+                    <ListView x:Name="ArtistList"
+                              IsItemClickEnabled="True"
+                              ItemClick="OnArtistItemClick"
+                              AutomationProperties.AutomationId="ArtistList">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnSpacing="12" Padding="0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               Style="{StaticResource BodyTextBlockStyle}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding CountText}"
+                                               Style="{StaticResource CaptionTextBlockStyle}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <Grid x:Name="ArtistDetailPanel"
+                          RowSpacing="12"
+                          Visibility="Collapsed">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Button x:Name="ArtistBackButton"
+                                Click="OnArtistBackClicked"
+                                Padding="10,4"
+                                HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="ArtistBackButton" />
+
+                        <Grid Grid.Row="1" ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Spacing="4">
+                                <TextBlock x:Name="ArtistDetailTitle"
+                                           Style="{StaticResource SubtitleTextBlockStyle}"
                                            TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1"
-                                           Text="{Binding CountText}"
+                                <TextBlock x:Name="ArtistDetailCount"
                                            Style="{StaticResource CaptionTextBlockStyle}" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        VerticalAlignment="Center">
+                                <Button x:Name="ArtistPlayAllButton"
+                                        Click="OnArtistPlayAllClicked"
+                                        Style="{StaticResource AccentButtonStyle}"
+                                        AutomationProperties.AutomationId="ArtistPlayAllButton" />
+                                <Button x:Name="ArtistEnqueueButton"
+                                        Click="OnArtistEnqueueClicked"
+                                        AutomationProperties.AutomationId="ArtistEnqueueButton" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ListView x:Name="ArtistTrackList"
+                                  Grid.Row="2"
+                                  SelectionMode="Extended"
+                                  Padding="0"
+                                  DoubleTapped="OnDetailTrackDoubleTapped"
+                                  KeyDown="OnDetailTrackListKeyDown"
+                                  AutomationProperties.AutomationId="ArtistTrackList">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid ColumnSpacing="12" Padding="8,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding DisplayTitle}"
+                                                       Style="{StaticResource BodyTextBlockStyle}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding DisplaySubtitle}"
+                                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding DurationText}"
+                                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                                   VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
+                </Grid>
             </PivotItem>
 
             <PivotItem x:Name="LyricsPage">

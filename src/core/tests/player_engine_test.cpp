@@ -267,7 +267,15 @@ NOPE_TEST(append_and_insert_extend_queue_while_playing) {
   NOPE_CHECK(WaitFinished(harness.engine));
   harness.engine.Stop();
 
-  const std::vector<int> events = harness.events();
+  // Event dispatch runs on its own thread and can lag the finished flag.
+  std::vector<int> events;
+  for (int i = 0; i < 200; ++i) {
+    events = harness.events();
+    if (std::count(events.begin(), events.end(), 0) >= 3) {
+      break;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
   const auto tracks = std::count(events.begin(), events.end(), 0);
   NOPE_CHECK_EQ(tracks, 3);
 }
@@ -399,7 +407,9 @@ NOPE_TEST(seeks_while_paused) {
   Harness harness;
   NOPE_CHECK_EQ(harness.engine.SetQueue(paths, 1), NOPEMUSIC_OK);
   NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
-  std::this_thread::sleep_for(std::chrono::milliseconds(20));
+  // Wait for the decoder to open: pausing before the first read leaves a seek
+  // request pending behind the paused wait.
+  NOPE_CHECK(WaitForPosition(harness.engine, 20));
   NOPE_CHECK_EQ(harness.engine.Pause(), NOPEMUSIC_OK);
 
   NOPE_CHECK_EQ(harness.engine.Seek(500), NOPEMUSIC_OK);

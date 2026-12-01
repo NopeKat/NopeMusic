@@ -18,20 +18,38 @@ namespace {
 // 200 ms device buffer keeps latency low while leaving room for scheduling.
 constexpr REFERENCE_TIME kBufferDuration100Ns = 2000000;
 
-enum class MixFormatKind { kFloat32, kInt16, kUnsupported };
+enum class MixFormatKind {
+  kFloat32,
+  kInt16,
+  kInt24,
+  kInt32,
+  kUnsupported
+};
 
-// The ring buffer stores float32; the audio thread converts to int16 when the
-// shared mix format is 16-bit PCM.
+// The ring buffer stores float32; the audio thread converts to the shared
+// mix format when the device is integer PCM.
 MixFormatKind DetectMixFormat(const WAVEFORMATEX* format) {
   if (format == nullptr) {
     return MixFormatKind::kUnsupported;
   }
+  const auto pcm_kind = [](WORD bits) {
+    switch (bits) {
+      case 16:
+        return MixFormatKind::kInt16;
+      case 24:
+        return MixFormatKind::kInt24;
+      case 32:
+        return MixFormatKind::kInt32;
+      default:
+        return MixFormatKind::kUnsupported;
+    }
+  };
+
   if (format->wFormatTag == WAVE_FORMAT_IEEE_FLOAT) {
     return MixFormatKind::kFloat32;
   }
-  if (format->wFormatTag == WAVE_FORMAT_PCM &&
-      format->wBitsPerSample == 16) {
-    return MixFormatKind::kInt16;
+  if (format->wFormatTag == WAVE_FORMAT_PCM) {
+    return pcm_kind(format->wBitsPerSample);
   }
   if (format->wFormatTag == WAVE_FORMAT_EXTENSIBLE &&
       format->cbSize >= sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX)) {
@@ -41,12 +59,36 @@ MixFormatKind DetectMixFormat(const WAVEFORMATEX* format) {
         0) {
       return MixFormatKind::kFloat32;
     }
-    if (IsEqualGUID(extended->SubFormat, KSDATAFORMAT_SUBTYPE_PCM) != 0 &&
-        format->wBitsPerSample == 16) {
-      return MixFormatKind::kInt16;
+    if (IsEqualGUID(extended->SubFormat, KSDATAFORMAT_SUBTYPE_PCM) != 0) {
+      return pcm_kind(format->wBitsPerSample);
     }
   }
   return MixFormatKind::kUnsupported;
+}
+
+void StorePcmSample(std::uint8_t* destination, int bytes_per_sample,
+                    float value) {
+  switch (bytes_per_sample) {
+    case 2: {
+      const std::int16_t sample = FloatToInt16(value);
+      std::memcpy(destination, &sample, sizeof(sample));
+      break;
+    }
+    case 3: {
+      const std::int32_t sample = FloatToInt24(value);
+      destination[0] = static_cast<std::uint8_t>(sample & 0xFF);
+      destination[1] = static_cast<std::uint8_t>((sample >> 8) & 0xFF);
+      destination[2] = static_cast<std::uint8_t>((sample >> 16) & 0xFF);
+      break;
+    }
+    case 4: {
+      const std::int32_t sample = FloatToInt32(value);
+      std::memcpy(destination, &sample, sizeof(sample));
+      break;
+    }
+    default:
+      break;
+  }
 }
 
 }  // namespace
@@ -138,13 +180,15 @@ bool WasapiOutput::Open(const OutputFormat& format) {
       static_cast<std::size_t>(format_.sample_rate) * 2,
       format_.channel_count);
 
-  int16_device_ = mix_kind == MixFormatKind::kInt16;
-  if (int16_device_) {
+  float_device_ = mix_kind == MixFormatKind::kFloat32;
+  bytes_per_sample_ = float_device_ ? 4 : static_cast<int>(mix_format_->wBitsPerSample / 8);
+  if (!float_device_) {
     const std::size_t samples =
         static_cast<std::size_t>(buffer_frames_) *
         static_cast<std::size_t>(format_.channel_count);
     read_scratch_.assign(samples, 0.0f);
-    write_scratch_.assign(samples, 0);
+    write_scratch_.assign(samples * static_cast<std::size_t>(bytes_per_sample_),
+                          0);
   } else {
     read_scratch_.clear();
     write_scratch_.clear();
@@ -190,7 +234,8 @@ void WasapiOutput::Close() {
   format_ = OutputFormat{};
   buffer_frames_ = 0;
   frame_bytes_ = 0;
-  int16_device_ = false;
+  bytes_per_sample_ = 0;
+  float_device_ = false;
   read_scratch_.clear();
   write_scratch_.clear();
   device_lost_.store(false);
@@ -279,7 +324,7 @@ void WasapiOutput::Run() {
     }
 
     std::size_t got = 0;
-    if (int16_device_) {
+    if (!float_device_) {
       got = ring_->Read(read_scratch_.data(),
                         static_cast<std::size_t>(available));
       const std::size_t channels =
@@ -287,8 +332,9 @@ void WasapiOutput::Run() {
       const std::size_t filled = got * channels;
       const std::size_t total = static_cast<std::size_t>(available) * channels;
       for (std::size_t i = 0; i < total; ++i) {
-        write_scratch_[i] =
-            FloatToInt16(i < filled ? read_scratch_[i] : 0.0f);
+        StorePcmSample(
+            write_scratch_.data() + i * static_cast<std::size_t>(bytes_per_sample_),
+            bytes_per_sample_, i < filled ? read_scratch_[i] : 0.0f);
       }
       std::memcpy(buffer, write_scratch_.data(),
                   static_cast<std::size_t>(available) *

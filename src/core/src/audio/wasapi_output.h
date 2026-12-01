@@ -54,9 +54,10 @@ class WasapiOutput final : public AudioOutput {
   HANDLE event_ = nullptr;
   UINT32 buffer_frames_ = 0;
   int frame_bytes_ = 0;
-  bool int16_device_ = false;
+  int bytes_per_sample_ = 0;
+  bool float_device_ = false;
   std::vector<float> read_scratch_;
-  std::vector<std::int16_t> write_scratch_;
+  std::vector<std::uint8_t> write_scratch_;
   bool com_initialized_ = false;
   std::atomic<bool> running_{false};
   std::thread thread_;

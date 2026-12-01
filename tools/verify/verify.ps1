@@ -11,12 +11,17 @@ Also runs the 10k scan benchmark (slower).
 Also runs the Windows performance baseline (cold start, idle memory,
 playback cpu). Needs an interactive desktop like the UIA smoke test.
 
+.PARAMETER IncludePackaging
+Also builds the Windows NSIS installer and portable exe for the x64 / Release /
+nightly / self-contained matrix cell. Kept manual and outside CI.
+
 .PARAMETER SkipSmoke
 Skips the UIA smoke test (use in non-interactive sessions).
 #>
 param(
   [switch]$IncludeBench,
   [switch]$IncludePerf,
+  [switch]$IncludePackaging,
   [switch]$SkipSmoke
 )
 
@@ -70,6 +75,14 @@ Invoke-Step "golden PCM" {
 Invoke-Step "shell build" {
   & dotnet build (Join-Path $RepoRoot "src\windows\NopeMusic.App\NopeMusic.App.csproj") `
     -c Debug --nologo | Out-Null
+}
+
+if ($IncludePackaging) {
+  Invoke-Step "windows packaging" {
+    & pwsh -NoProfile -File (Join-Path $RepoRoot "tools\packaging\pack-windows.ps1") `
+      -Architecture x64 -Configuration Release -Channel nightly `
+      -RuntimeMode self-contained -Form both | Out-Null
+  }
 }
 
 if (-not $SkipSmoke) {

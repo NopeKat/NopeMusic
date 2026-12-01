@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer _timer;
     private readonly DispatcherQueueTimer _searchTimer;
     private readonly DispatcherQueueTimer _saveTimer;
+    private int _lastUiState = -1;
 
     private AlbumItem? _albumFilter;
     private string? _artistFilter;
@@ -983,11 +984,22 @@ public sealed partial class MainWindow : Window
         }
 
         var state = _player.State;
-        PlayPauseButton.Content = new FontIcon
+        if (state != _lastUiState)
         {
-            Glyph = state == PlayingState ? "\uE769" : "\uE768"
-        };
-        _app.Smtc?.SetState(state);
+            _lastUiState = state;
+            PlayPauseButton.Content = new FontIcon
+            {
+                Glyph = state == PlayingState ? "\uE769" : "\uE768"
+            };
+            _app.Smtc?.SetState(state);
+        }
+
+        // Paused streams do not advance; skip the progress and SMTC timeline
+        // work instead of rebuilding it four times per second.
+        if (state != PlayingState)
+        {
+            return;
+        }
 
         var (position, duration) = _player.Progress();
         if (duration <= 0)

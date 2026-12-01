@@ -18,6 +18,7 @@ public sealed partial class MiniPlayerWindow : Window
     private readonly PlayerService _player;
     private readonly DispatcherQueueTimer _timer;
     private TrackItem? _current;
+    private int _lastUiState = -1;
 
     public MiniPlayerWindow(App app)
     {
@@ -73,10 +74,19 @@ public sealed partial class MiniPlayerWindow : Window
     private void OnTick(DispatcherQueueTimer sender, object args)
     {
         var state = _player.State;
-        PlayPauseButton.Content = new FontIcon
+        if (state != _lastUiState)
         {
-            Glyph = state == PlayingState ? "\uE769" : "\uE768"
-        };
+            _lastUiState = state;
+            PlayPauseButton.Content = new FontIcon
+            {
+                Glyph = state == PlayingState ? "\uE769" : "\uE768"
+            };
+        }
+
+        if (state != PlayingState)
+        {
+            return;
+        }
 
         var (position, duration) = _player.Progress();
         if (duration <= 0)

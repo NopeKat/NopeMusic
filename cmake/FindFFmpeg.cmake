@@ -34,7 +34,7 @@ find_path(FFmpeg_INCLUDE_DIR
   NO_DEFAULT_PATH
 )
 
-set(_ffmpeg_components avcodec avformat avutil swresample)
+set(_ffmpeg_components avcodec avformat avutil swresample swscale)
 set(FFmpeg_LIBRARIES "")
 
 foreach(_component IN LISTS _ffmpeg_components)
@@ -64,4 +64,5 @@ mark_as_advanced(
   FFmpeg_AVFORMAT_LIBRARY
   FFmpeg_AVUTIL_LIBRARY
   FFmpeg_SWRESAMPLE_LIBRARY
+  FFmpeg_SWSCALE_LIBRARY
 )

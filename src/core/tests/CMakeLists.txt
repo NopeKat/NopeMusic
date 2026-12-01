@@ -58,6 +58,14 @@ if(NOPEMUSIC_WITH_FFMPEG)
     PRIVATE "NOPE_FIXTURE_DIR=\"${CMAKE_SOURCE_DIR}/build/fixtures\"")
   add_test(NAME decoder COMMAND nopemusic_decoder_test)
 
+  add_executable(nopemusic_cover_cache_test cover_cache_test.cpp)
+  target_link_libraries(nopemusic_cover_cache_test PRIVATE nopemusic_core)
+  target_include_directories(nopemusic_cover_cache_test
+    PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
+  target_compile_definitions(nopemusic_cover_cache_test
+    PRIVATE "NOPE_FIXTURE_DIR=\"${CMAKE_SOURCE_DIR}/build/fixtures\"")
+  add_test(NAME cover_cache COMMAND nopemusic_cover_cache_test)
+
   add_executable(nopemusic_engine_test player_engine_test.cpp)
   target_link_libraries(nopemusic_engine_test PRIVATE nopemusic_core)
   target_include_directories(nopemusic_engine_test
@@ -68,7 +76,7 @@ if(NOPEMUSIC_WITH_FFMPEG)
 
   if(WIN32 AND FFmpeg_BIN_DIR)
     file(GLOB _test_ffmpeg_dlls "${FFmpeg_BIN_DIR}/*.dll")
-    foreach(_test nopemusic_decoder_test nopemusic_engine_test)
+    foreach(_test nopemusic_decoder_test nopemusic_cover_cache_test nopemusic_engine_test)
       foreach(_dll IN LISTS _test_ffmpeg_dlls)
         add_custom_command(TARGET ${_test} POST_BUILD
           COMMAND ${CMAKE_COMMAND} -E copy_if_different

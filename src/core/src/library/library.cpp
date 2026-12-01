@@ -8,8 +8,10 @@
 #include <fstream>
 #include <string>
 #include <system_error>
+#include <unordered_set>
 
 #include "audio/media_probe.h"
+#include "library/cover_cache.h"
 #include "library/path_key.h"
 #include "library/schema.h"
 #include "storage/database.h"
@@ -83,43 +85,6 @@ std::string EscapeLike(const std::string& value) {
     escaped.push_back(character);
   }
   return escaped;
-}
-
-bool WriteFileAtomically(const std::string& directory,
-                         const std::string& file_name,
-                         const std::vector<std::uint8_t>& data) {
-  std::error_code error;
-  const fs::path target =
-      fs::path(ToU8String(directory.c_str())) / ToU8String(file_name.c_str());
-  if (fs::exists(target, error) && !error) {
-    return true;
-  }
-
-  fs::path temporary = target;
-  temporary += ".tmp";
-  {
-    std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
-    if (!stream) {
-      return false;
-    }
-    stream.write(reinterpret_cast<const char*>(data.data()),
-                 static_cast<std::streamsize>(data.size()));
-    if (!stream) {
-      return false;
-    }
-  }
-
-  fs::rename(temporary, target, error);
-  if (error) {
-    fs::remove(target, error);
-    error.clear();
-    fs::rename(temporary, target, error);
-    if (error) {
-      fs::remove(temporary, error);
-      return false;
-    }
-  }
-  return true;
 }
 
 }  // namespace
@@ -223,6 +188,36 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       "height = excluded.height, file = excluded.file;");
   Statement cover_select(*database_,
                          "SELECT id FROM covers WHERE hash = ?1;");
+
+  auto store_cover = [&](const CoverArt& cover) -> std::uint64_t {
+    if (cover.data.empty() || cache_dir_.empty()) {
+      return 0;
+    }
+    const std::string hash =
+        Sha256Hex(cover.data.data(), cover.data.size());
+    CachedCover cached;
+    if (!BuildCoverCache(cover.data, cache_dir_, hash, &cached)) {
+      return 0;
+    }
+
+    cover_insert.BindText(1, hash);
+    cover_insert.BindInt64(2, cached.width);
+    cover_insert.BindInt64(3, cached.height);
+    cover_insert.BindText(4, cached.file_name);
+    const bool inserted = cover_insert.Execute();
+    cover_insert.Reset();
+    if (!inserted) {
+      return 0;
+    }
+
+    std::uint64_t cover_id = 0;
+    cover_select.BindText(1, hash);
+    if (cover_select.Step()) {
+      cover_id = static_cast<std::uint64_t>(cover_select.ColumnInt64(0));
+    }
+    cover_select.Reset();
+    return cover_id;
+  };
   Statement upsert(
       *database_,
       "INSERT INTO tracks(path_key, size, mtime, duration_ms, codec, title, "
@@ -318,26 +313,8 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       std::uint64_t cover_id = 0;
       TrackMetadata metadata;
       if (!cache_dir_.empty() &&
-          ReadTrackMetadata(path_utf8.c_str(), &metadata) &&
-          !metadata.cover.data.empty()) {
-        const std::string hash = Sha256Hex(metadata.cover.data.data(),
-                                           metadata.cover.data.size());
-        const std::string file_name = hash + metadata.cover.extension;
-        if (WriteFileAtomically(cache_dir_, file_name, metadata.cover.data)) {
-          cover_insert.BindText(1, hash);
-          cover_insert.BindInt64(2, metadata.cover.width);
-          cover_insert.BindInt64(3, metadata.cover.height);
-          cover_insert.BindText(4, file_name);
-          const bool inserted = cover_insert.Execute();
-          cover_insert.Reset();
-          if (inserted) {
-            cover_select.BindText(1, hash);
-            if (cover_select.Step()) {
-              cover_id = static_cast<std::uint64_t>(cover_select.ColumnInt64(0));
-            }
-            cover_select.Reset();
-          }
-        }
+          ReadTrackMetadata(path_utf8.c_str(), &metadata)) {
+        cover_id = store_cover(metadata.cover);
       }
       update_cover.BindInt64(1, static_cast<std::int64_t>(cover_id));
       update_cover.BindInt64(2, scan_started);
@@ -357,27 +334,7 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
         metadata = TrackMetadata{};
       }
 
-      std::uint64_t cover_id = 0;
-      if (!metadata.cover.data.empty() && !cache_dir_.empty()) {
-        const std::string hash = Sha256Hex(metadata.cover.data.data(),
-                                           metadata.cover.data.size());
-        const std::string file_name = hash + metadata.cover.extension;
-        if (WriteFileAtomically(cache_dir_, file_name, metadata.cover.data)) {
-          cover_insert.BindText(1, hash);
-          cover_insert.BindInt64(2, metadata.cover.width);
-          cover_insert.BindInt64(3, metadata.cover.height);
-          cover_insert.BindText(4, file_name);
-          const bool inserted = cover_insert.Execute();
-          cover_insert.Reset();
-          if (inserted) {
-            cover_select.BindText(1, hash);
-            if (cover_select.Step()) {
-              cover_id = static_cast<std::uint64_t>(cover_select.ColumnInt64(0));
-            }
-            cover_select.Reset();
-          }
-        }
-      }
+      const std::uint64_t cover_id = store_cover(metadata.cover);
 
       upsert.BindText(1, path_key);
       upsert.BindInt64(2, static_cast<std::int64_t>(size));
@@ -457,6 +414,7 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
   if (!RefreshAggregates()) {
     return NOPEMUSIC_ERROR_IO;
   }
+  CleanupCoverCache();
 
   *totals = result;
   Log(LogLevel::kInfo,
@@ -465,6 +423,46 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
           std::to_string(result.skipped) + ", missing " +
           std::to_string(result.missing));
   return NOPEMUSIC_OK;
+}
+
+void Library::CleanupCoverCache() {
+  if (cache_dir_.empty()) {
+    return;
+  }
+
+  Statement statement(*database_, "SELECT file FROM covers;");
+  if (!statement.valid()) {
+    return;
+  }
+
+  std::unordered_set<std::string> referenced;
+  while (statement.Step()) {
+    const std::string file = statement.ColumnText(0);
+    if (file.empty()) {
+      continue;
+    }
+    referenced.insert(file);
+    constexpr const char* kSuffix = "-512.webp";
+    if (file.size() > std::strlen(kSuffix) &&
+        file.compare(file.size() - std::strlen(kSuffix), std::strlen(kSuffix),
+                     kSuffix) == 0) {
+      referenced.insert(file.substr(0, file.size() - std::strlen(kSuffix)) +
+                        "-128.webp");
+    }
+  }
+
+  std::error_code error;
+  const fs::path directory(ToU8String(cache_dir_.c_str()));
+  for (const auto& entry : fs::directory_iterator(directory, error)) {
+    if (error || !entry.is_regular_file()) {
+      continue;
+    }
+    const std::string name = ToUtf8(entry.path().filename());
+    if (referenced.find(name) == referenced.end()) {
+      fs::remove(entry.path(), error);
+      error.clear();
+    }
+  }
 }
 
 bool Library::RefreshAggregates() {

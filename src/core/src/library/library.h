@@ -93,6 +93,7 @@ class Library {
 
   std::string CoverPath(const std::string& file_name) const;
   bool RefreshAggregates();
+  void CleanupCoverCache();
 
   std::unique_ptr<Database> database_;
   std::string cache_dir_;

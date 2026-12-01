@@ -364,6 +364,8 @@ public sealed partial class MainWindow : Window
         AddToQueueMenuItem.Text = _localization.T("add_to_queue");
         LookupMetadataMenuItem.Text = _localization.T("lookup_metadata");
         RevealMenuItem.Text = _localization.T("reveal_in_explorer");
+        CopyPathMenuItem.Text = _localization.T("copy_path");
+        PropertiesMenuItem.Text = _localization.T("properties");
         RemoveMenuItem.Text = _localization.T("remove_from_library");
         ThemeLabel.Text = _localization.T("theme");
         LanguageLabel.Text = _localization.T("language");
@@ -1246,6 +1248,146 @@ public sealed partial class MainWindow : Window
         {
             _app.Log?.Error("shell: reveal failed: " + exception.Message);
         }
+    }
+
+    // Multiple selection copies one path per line so the result can be pasted
+    // straight into a terminal or a playlist file.
+    private void OnCopyPathClicked(object sender, RoutedEventArgs e)
+    {
+        var paths = SelectedTracks()
+            .Select(track => track.Path)
+            .Where(path => !string.IsNullOrEmpty(path))
+            .ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        var package = new DataPackage();
+        package.SetText(string.Join(Environment.NewLine, paths));
+        Clipboard.SetContent(package);
+        StatusText.Text = _localization.T("status_copied", paths.Count);
+    }
+
+    private async void OnPropertiesClicked(object sender, RoutedEventArgs e)
+    {
+        var track = SelectedTracks().FirstOrDefault();
+        if (track is null || string.IsNullOrEmpty(track.Path))
+        {
+            return;
+        }
+        var details = _library?.ReadStreamInfo(track.Path);
+        if (details is null)
+        {
+            StatusText.Text = _localization.T("info_unavailable");
+            return;
+        }
+
+        var grid = new Grid
+        {
+            ColumnSpacing = 16,
+            RowSpacing = 6,
+            MinWidth = 320
+        };
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = GridLength.Auto
+        });
+        grid.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(1, GridUnitType.Star)
+        });
+        foreach (var (label, value) in StreamRows(track, details))
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var row = grid.RowDefinitions.Count - 1;
+            var header = new TextBlock
+            {
+                Text = label,
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Foreground = (Brush)Application.Current.Resources[
+                    "TextFillColorSecondaryBrush"]
+            };
+            Grid.SetRow(header, row);
+            grid.Children.Add(header);
+            var body = new TextBlock
+            {
+                Text = value,
+                TextWrapping = TextWrapping.Wrap
+            };
+            Grid.SetRow(body, row);
+            Grid.SetColumn(body, 1);
+            grid.Children.Add(body);
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = _localization.T("properties_title"),
+            Content = grid,
+            CloseButtonText = _localization.T("close"),
+            DefaultButton = ContentDialogButton.Close
+        };
+        await dialog.ShowAsync();
+    }
+
+    private IEnumerable<(string Label, string Value)> StreamRows(
+        TrackItem track, TrackStreamDetails details)
+    {
+        var unknown = _localization.T("info_unknown");
+        if (!string.IsNullOrWhiteSpace(details.Container))
+        {
+            yield return (_localization.T("info_container"), details.Container);
+        }
+        if (!string.IsNullOrWhiteSpace(details.Codec))
+        {
+            yield return (_localization.T("info_codec"),
+                          details.Codec.ToUpperInvariant());
+        }
+        if (details.SampleRate > 0)
+        {
+            var kilo = details.SampleRate / 1000.0;
+            yield return (_localization.T("info_sample_rate"),
+                          $"{kilo:0.#} kHz");
+        }
+        if (details.ChannelCount > 0)
+        {
+            var channels = details.ChannelCount switch
+            {
+                1 => _localization.T("channels_mono"),
+                2 => _localization.T("channels_stereo"),
+                var count => _localization.T("channels_count", count)
+            };
+            yield return (_localization.T("info_channels"), channels);
+        }
+        if (details.BitsPerSample > 0)
+        {
+            yield return (_localization.T("info_bit_depth"),
+                          $"{details.BitsPerSample} bit");
+        }
+        if (details.BitRate > 0)
+        {
+            yield return (_localization.T("info_bit_rate"),
+                          $"{details.BitRate / 1000} kbps");
+        }
+        var duration = details.DurationMs > 0 ? details.DurationMs : track.DurationMs;
+        yield return (_localization.T("info_duration"),
+                      duration > 0 ? FormatTime(duration) : unknown);
+        yield return (_localization.T("info_file_size"),
+                      details.FileSize > 0 ? FormatSize(details.FileSize) : unknown);
+        yield return (_localization.T("info_path"), track.Path);
+    }
+
+    private static string FormatSize(long bytes)
+    {
+        string[] units = { "B", "KB", "MB", "GB" };
+        var size = (double)bytes;
+        var unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            ++unit;
+        }
+        return unit == 0 ? $"{bytes} B" : $"{size:0.0} {units[unit]}";
     }
 
     private void OnRemoveSelectedClicked(object sender, RoutedEventArgs e) =>

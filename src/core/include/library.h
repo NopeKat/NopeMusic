@@ -123,6 +123,25 @@ nopemusic_status nopemusic_track_lyrics(const char* path_utf8,
                                         char* out_lyrics, uint32_t capacity,
                                         uint32_t* out_length);
 
+// Technical stream parameters of one file, for the shell's properties panel.
+// A zero sample rate, channel count, bit depth or bit rate means the decoder
+// could not report that value. Flags: bit 0 container, 1 codec were truncated.
+typedef struct nopemusic_track_stream {
+  uint32_t struct_size;
+  uint32_t flags;
+  int64_t duration_ms;
+  int64_t bit_rate;
+  int64_t file_size;
+  int32_t sample_rate;
+  int32_t channel_count;
+  int32_t bits_per_sample;
+  char container[NOPEMUSIC_TEXT_SHORT];
+  char codec[NOPEMUSIC_TEXT_SHORT];
+} nopemusic_track_stream;
+
+nopemusic_status nopemusic_track_read_stream_info(
+    const char* path_utf8, nopemusic_track_stream* out_info);
+
 #ifdef __cplusplus
 }
 #endif

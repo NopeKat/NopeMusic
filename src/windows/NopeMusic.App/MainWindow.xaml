@@ -250,6 +250,10 @@
                                             Click="OnLookupMetadataClicked" />
                             <MenuFlyoutItem x:Name="RevealMenuItem"
                                             Click="OnRevealSelectedClicked" />
+                            <MenuFlyoutItem x:Name="CopyPathMenuItem"
+                                            Click="OnCopyPathClicked" />
+                            <MenuFlyoutItem x:Name="PropertiesMenuItem"
+                                            Click="OnPropertiesClicked" />
                             <MenuFlyoutItem x:Name="RemoveMenuItem"
                                             Click="OnRemoveSelectedClicked" />
                         </MenuFlyout>

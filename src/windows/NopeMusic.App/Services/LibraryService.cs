@@ -264,6 +264,37 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
         }
     }
 
+    // The probe opens the file without decoding, so it stays off the shared
+    // gate: a scan running at the same time must not make the menu wait.
+    public unsafe TrackStreamDetails? ReadStreamInfo(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+        var info = new NativeMethods.TrackStream
+        {
+            StructSize = (uint)sizeof(NativeMethods.TrackStream)
+        };
+        var status = NativeMethods.TrackReadStreamInfo(path, ref info);
+        if (status != 0)
+        {
+            return null;
+        }
+        return new TrackStreamDetails(
+            Container: ReadUtf8(info.Container),
+            Codec: ReadUtf8(info.Codec),
+            SampleRate: info.SampleRate,
+            ChannelCount: info.ChannelCount,
+            BitsPerSample: info.BitsPerSample,
+            BitRate: info.BitRate,
+            DurationMs: info.DurationMs,
+            FileSize: info.FileSize);
+    }
+
+    private static unsafe string ReadUtf8(byte* pointer) =>
+        Marshal.PtrToStringUTF8((IntPtr)pointer) ?? string.Empty;
+
     private static unsafe TrackItem ConvertTrack(NativeMethods.TrackInfo* info)
     {
         return new TrackItem
@@ -277,9 +308,6 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
             DurationMs = info->DurationMs
         };
     }
-
-    private static unsafe string ReadUtf8(byte* pointer) =>
-        Marshal.PtrToStringUTF8((IntPtr)pointer) ?? string.Empty;
 
     private static void ThrowIfFailed(int status, string operation)
     {

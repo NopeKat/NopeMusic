@@ -266,6 +266,29 @@ internal static unsafe partial class NativeMethods
         [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
         [Out] byte[] lyrics, uint capacity, out uint length);
 
+    // Layout mirrors nopemusic_track_stream; the fixed strings are UTF-8 with a
+    // trailing NUL, so the shell reads them with Marshal.PtrToStringUTF8.
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct TrackStream
+    {
+        public uint StructSize;
+        public uint Flags;
+        public long DurationMs;
+        public long BitRate;
+        public long FileSize;
+        public int SampleRate;
+        public int ChannelCount;
+        public int BitsPerSample;
+        public fixed byte Container[256];
+        public fixed byte Codec[256];
+    }
+
+    [LibraryImport(LibraryName,
+        EntryPoint = "nopemusic_track_read_stream_info",
+        StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int TrackReadStreamInfo(string path,
+                                                    ref TrackStream info);
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_cancel_scan")]
     internal static partial int LibraryCancelScan(IntPtr library);
 

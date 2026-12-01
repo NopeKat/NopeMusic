@@ -8,7 +8,9 @@
 extern "C" {
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavformat/avio.h>
 #include <libavutil/dict.h>
+#include <libavutil/samplefmt.h>
 }
 
 namespace nope::music {
@@ -154,6 +156,79 @@ bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
   return ok;
 }
 
+bool ReadTrackStreamInfo(const char* path_utf8, TrackStreamInfo* out) {
+  if (path_utf8 == nullptr || out == nullptr) {
+    return false;
+  }
+
+  av_log_set_level(AV_LOG_QUIET);
+
+  AVFormatContext* format = nullptr;
+  if (avformat_open_input(&format, path_utf8, nullptr, nullptr) < 0 ||
+      format == nullptr) {
+    return false;
+  }
+
+  bool ok = false;
+  do {
+    if (avformat_find_stream_info(format, nullptr) < 0) {
+      break;
+    }
+    const int stream_index =
+        av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+    if (stream_index < 0) {
+      break;
+    }
+    const AVStream* stream = format->streams[stream_index];
+    const AVCodecParameters* parameters = stream->codecpar;
+
+    TrackStreamInfo info;
+    if (format->iformat != nullptr && format->iformat->long_name != nullptr) {
+      info.container = format->iformat->long_name;
+    } else if (format->iformat != nullptr &&
+               format->iformat->name != nullptr) {
+      info.container = format->iformat->name;
+    }
+    const char* codec_name = avcodec_get_name(parameters->codec_id);
+    if (codec_name != nullptr) {
+      info.codec = codec_name;
+    }
+
+    info.sample_rate = parameters->sample_rate > 0 ? parameters->sample_rate : 0;
+    info.channel_count =
+        parameters->ch_layout.nb_channels > 0 ? parameters->ch_layout.nb_channels : 0;
+    // Lossless formats report the real word length; for lossy streams fall
+    // back to the coded sample size and finally to the sample format width.
+    if (parameters->bits_per_raw_sample > 0) {
+      info.bits_per_sample = parameters->bits_per_raw_sample;
+    } else if (parameters->bits_per_coded_sample > 0) {
+      info.bits_per_sample = parameters->bits_per_coded_sample;
+    } else if (parameters->format >= 0) {
+      info.bits_per_sample =
+          av_get_bytes_per_sample(static_cast<AVSampleFormat>(parameters->format)) *
+          8;
+    }
+
+    info.bit_rate = parameters->bit_rate > 0 ? parameters->bit_rate
+                                             : format->bit_rate;
+    if (format->duration != AV_NOPTS_VALUE) {
+      info.duration_ms = av_rescale(format->duration, 1000, AV_TIME_BASE);
+    } else if (stream->duration != AV_NOPTS_VALUE) {
+      info.duration_ms = av_rescale_q(stream->duration, stream->time_base,
+                                      AVRational{1, 1000});
+    }
+    if (format->pb != nullptr) {
+      info.file_size = avio_size(format->pb);
+    }
+
+    *out = std::move(info);
+    ok = true;
+  } while (false);
+
+  avformat_close_input(&format);
+  return ok;
+}
+
 }  // namespace nope::music
 
 #else
@@ -161,6 +236,8 @@ bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
 namespace nope::music {
 
 bool ReadTrackMetadata(const char*, TrackMetadata*) { return false; }
+
+bool ReadTrackStreamInfo(const char*, TrackStreamInfo*) { return false; }
 
 }  // namespace nope::music
 

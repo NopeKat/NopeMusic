@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
+using NopeMusic.App.Models;
 using NopeMusic.App.Native;
 
 namespace NopeMusic.App.Services;
@@ -35,6 +36,33 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
     public event Action? DeviceLost;
     public event Action? DeviceReopened;
     public event Action<string>? Failed;
+
+    // Enumerating endpoints does not touch the player handle, so it can run
+    // before playback starts and while a track is playing.
+    public static unsafe List<AudioOutputDevice> EnumerateOutputDevices()
+    {
+        var devices = new List<AudioOutputDevice>();
+        var count = NativeMethods.AudioOutputDeviceCount();
+        for (uint index = 0; index < count; index++)
+        {
+            var info = new NativeMethods.AudioDeviceInfo
+            {
+                StructSize = (uint)sizeof(NativeMethods.AudioDeviceInfo)
+            };
+            if (NativeMethods.AudioOutputDeviceInfo(index, ref info) != 0)
+            {
+                continue;
+            }
+            devices.Add(new AudioOutputDevice(
+                ReadUtf8(info.Id),
+                ReadUtf8(info.Name),
+                info.IsDefault != 0));
+        }
+        return devices;
+    }
+
+    private static unsafe string ReadUtf8(byte* pointer) =>
+        Marshal.PtrToStringUTF8((IntPtr)pointer) ?? string.Empty;
 
     public int State => NativeMethods.PlayerState(_player);
 
@@ -135,6 +163,11 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
         NativeMethods.PlayerSetMuted(_player, muted ? 1 : 0);
 
     public void SetRepeatMode(int mode) => NativeMethods.PlayerSetRepeatMode(_player, mode);
+
+    // An empty id means "follow the system default device".
+    public void SetOutputDevice(string deviceId) =>
+        ThrowIfFailed(NativeMethods.PlayerSetOutputDevice(_player, deviceId ?? string.Empty),
+                      "切换输出设备");
 
     public (long PositionMs, long DurationMs) Progress()
     {

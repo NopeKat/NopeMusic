@@ -106,6 +106,12 @@
                                       HorizontalAlignment="Stretch"
                                       SelectionChanged="OnLanguageChanged"
                                       AutomationProperties.AutomationId="LanguageCombo" />
+                            <TextBlock x:Name="OutputDeviceLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <ComboBox x:Name="OutputDeviceCombo"
+                                      HorizontalAlignment="Stretch"
+                                      SelectionChanged="OnOutputDeviceChanged"
+                                      AutomationProperties.AutomationId="OutputDeviceCombo" />
                             <TextBlock x:Name="EqualizerLabel"
                                        Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <StackPanel Spacing="2">

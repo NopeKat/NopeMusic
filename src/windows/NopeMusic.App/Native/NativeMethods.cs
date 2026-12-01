@@ -103,6 +103,31 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_repeat_mode")]
     internal static partial int PlayerSetRepeatMode(IntPtr player, int mode);
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct AudioDeviceInfo
+    {
+        public uint StructSize;
+        public uint Flags;
+        public int IsDefault;
+        public fixed byte Id[1024];
+        public fixed byte Name[256];
+    }
+
+    [LibraryImport(LibraryName,
+        EntryPoint = "nopemusic_audio_output_device_count")]
+    internal static partial uint AudioOutputDeviceCount();
+
+    [LibraryImport(LibraryName,
+        EntryPoint = "nopemusic_audio_output_device_info")]
+    internal static partial int AudioOutputDeviceInfo(uint index,
+                                                      ref AudioDeviceInfo info);
+
+    [LibraryImport(LibraryName,
+        EntryPoint = "nopemusic_player_set_output_device",
+        StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int PlayerSetOutputDevice(IntPtr player,
+                                                      string deviceId);
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_state")]
     internal static partial int PlayerState(IntPtr player);
 

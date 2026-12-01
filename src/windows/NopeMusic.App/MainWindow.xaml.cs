@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     private readonly ObservableCollection<AlbumItem> _albums = new();
     private readonly ObservableCollection<ArtistItem> _artists = new();
 
+    private readonly List<AudioOutputDevice> _outputDevices = new();
     private List<TrackItem> _allTracks = new();
     private List<AlbumItem> _allAlbums = new();
     private List<ArtistItem> _allArtists = new();
@@ -221,8 +222,62 @@ public sealed partial class MainWindow : Window
         _player?.SetVolume(_settings.Current.Volume);
         _player?.SetMuted(_settings.Current.Muted);
         _player?.SetRepeatMode(_settings.Current.RepeatMode);
+        _player?.SetOutputDevice(_settings.Current.OutputDevice);
         _player?.SetEqualizer(EqualizerGains());
         UpdateMuteButton();
+    }
+
+    // The first row always means "follow the system default"; the rest mirror
+    // the active render endpoints in the order the core returns them.
+    private void RebuildOutputDevices()
+    {
+        var previousSuppress = _suppressUi;
+        _suppressUi = true;
+        _outputDevices.Clear();
+        OutputDeviceCombo.Items.Clear();
+        OutputDeviceCombo.Items.Add(new ComboBoxItem
+        {
+            Content = _localization.T("output_device_default")
+        });
+        foreach (var device in PlayerService.EnumerateOutputDevices())
+        {
+            _outputDevices.Add(device);
+            OutputDeviceCombo.Items.Add(new ComboBoxItem
+            {
+                Content = device.IsDefault
+                    ? _localization.T("output_device_flag", device.Name)
+                    : device.Name
+            });
+        }
+
+        var selected = 0;
+        var saved = _settings.Current.OutputDevice;
+        if (!string.IsNullOrEmpty(saved))
+        {
+            var index = _outputDevices.FindIndex(device =>
+                string.Equals(device.Id, saved, StringComparison.Ordinal));
+            if (index >= 0)
+            {
+                selected = index + 1;
+            }
+        }
+        OutputDeviceCombo.SelectedIndex = selected;
+        _suppressUi = previousSuppress;
+    }
+
+    private void OnOutputDeviceChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi)
+        {
+            return;
+        }
+        var index = OutputDeviceCombo.SelectedIndex;
+        var id = index >= 1 && index - 1 < _outputDevices.Count
+            ? _outputDevices[index - 1].Id
+            : string.Empty;
+        _settings.Current.OutputDevice = id;
+        _player?.SetOutputDevice(id);
+        QueueSave();
     }
 
     private float[] EqualizerGains() => new[]
@@ -369,6 +424,7 @@ public sealed partial class MainWindow : Window
         RemoveMenuItem.Text = _localization.T("remove_from_library");
         ThemeLabel.Text = _localization.T("theme");
         LanguageLabel.Text = _localization.T("language");
+        OutputDeviceLabel.Text = _localization.T("output_device");
         EqualizerLabel.Text = _localization.T("equalizer");
         EqualizerResetButton.Content = _localization.T("equalizer_reset");
         AppInfo.Text =
@@ -395,6 +451,7 @@ public sealed partial class MainWindow : Window
         SetName(NextButton, "next_track");
         SetName(VolumeSlider, "volume");
         SetName(ModeCombo, "play_mode");
+        SetName(OutputDeviceCombo, "output_device");
         SetName(PositionSlider, "seek");
         SetName(ClearFilterButton, "clear_filter");
         SetName(CancelScanButton, "cancel_scan");
@@ -431,6 +488,8 @@ public sealed partial class MainWindow : Window
             _localization.T("sort_duration")
         }, _sortMode);
         SetName(SortCombo, "sort");
+
+        RebuildOutputDevices();
 
         _suppressUi = previousSuppress;
 

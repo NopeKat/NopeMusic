@@ -91,6 +91,19 @@ void StorePcmSample(std::uint8_t* destination, int bytes_per_sample,
   }
 }
 
+std::wstring Utf8ToWide(const std::string& text) {
+  if (text.empty()) {
+    return std::wstring();
+  }
+  const int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+  if (size <= 1) {
+    return std::wstring();
+  }
+  std::wstring wide(static_cast<std::size_t>(size) - 1, L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, wide.data(), size);
+  return wide;
+}
+
 }  // namespace
 
 WasapiOutput::~WasapiOutput() { Close(); }
@@ -112,12 +125,25 @@ bool WasapiOutput::Open(const OutputFormat& format) {
     return false;
   }
 
-  hr = enumerator_->GetDefaultAudioEndpoint(eRender, eConsole, &device_);
-  if (FAILED(hr)) {
-    Close();
-    return false;
+  bool device_ready = false;
+  if (!device_id_.empty()) {
+    const std::wstring wide = Utf8ToWide(device_id_);
+    if (!wide.empty() &&
+        SUCCEEDED(enumerator_->GetDevice(wide.c_str(), &device_))) {
+      device_ready = true;
+    } else {
+      // The pinned endpoint disappeared since the shell listed it; following
+      // the default keeps audio alive instead of failing the whole stream.
+      device_.Reset();
+    }
   }
-
+  if (!device_ready) {
+    hr = enumerator_->GetDefaultAudioEndpoint(eRender, eConsole, &device_);
+    if (FAILED(hr)) {
+      Close();
+      return false;
+    }
+  }
   if (!ActivateClient()) {
     Close();
     return false;

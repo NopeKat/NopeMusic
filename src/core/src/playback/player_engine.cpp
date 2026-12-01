@@ -37,10 +37,14 @@ std::mt19937& ShuffleEngine() {
   return engine;
 }
 
-std::unique_ptr<AudioOutput> CreateDefaultOutput(const OutputFormat& hint) {
+std::unique_ptr<AudioOutput> CreateDefaultOutput(const OutputFormat& hint,
+                                                 const std::string& device_id) {
 #ifdef _WIN32
   {
     auto wasapi = std::make_unique<WasapiOutput>();
+    if (!device_id.empty()) {
+      wasapi->set_device_id(device_id);
+    }
     if (wasapi->Open(hint)) {
       return wasapi;
     }
@@ -141,6 +145,8 @@ struct PlayerEngine::Impl {
   OutputFactory factory;
   std::unique_ptr<AudioOutput> output;
   bool output_ready = false;
+  std::string device_id;
+  std::atomic<bool> device_change{false};
 
   std::thread producer;
   std::atomic<bool> producer_running{false};
@@ -210,8 +216,13 @@ struct PlayerEngine::Impl {
   }
 
   bool EnsureOutput(const OutputFormat& hint) {
+    std::string requested;
+    {
+      std::lock_guard<std::mutex> lock(output_mutex);
+      requested = device_id;
+    }
     std::unique_ptr<AudioOutput> fresh =
-        factory ? factory(hint) : CreateDefaultOutput(hint);
+        factory ? factory(hint) : CreateDefaultOutput(hint, requested);
     if (!fresh) {
       return false;
     }
@@ -482,6 +493,48 @@ struct PlayerEngine::Impl {
     return true;
   }
 
+  // Switches to the device pinned by SetOutputDevice while audio is running.
+  // Runs on the producer thread so the old output is never torn down from
+  // another thread while it is being written to.
+  bool ApplyDeviceChange(AudioDecoder* decoder, AudioResampler* resampler,
+                         int source_channels) {
+    const std::int64_t position = PositionMs();
+    const int rate = source_rate.load() > 0 ? source_rate.load() : 44100;
+    const int channels = source_channels > 0 ? source_channels : 2;
+    if (!EnsureOutput(OutputFormat{rate, channels})) {
+      Log(LogLevel::kError, "player: output device switch failed");
+      events.Emit(static_cast<int>(PlayerEvent::kError),
+                  "output device switch failed");
+      return false;
+    }
+
+    const OutputFormat device = DeviceFormat();
+    if (device.channel_count > 0) {
+      equalizer.Configure(device.sample_rate, device.channel_count);
+    }
+    if (!resampler->Configure(rate, channels, device.sample_rate,
+                              device.channel_count)) {
+      return false;
+    }
+    if (decoder->is_open() && decoder->Seek(position) != NOPEMUSIC_OK) {
+      return false;
+    }
+    base_ms.store(position);
+    {
+      std::lock_guard<std::mutex> lock(output_mutex);
+      if (!output) {
+        return false;
+      }
+      base_frames.store(output->frames_played());
+      device_rate.store(device.sample_rate);
+      if (!paused.load() && !output->Start()) {
+        return false;
+      }
+    }
+    Log(LogLevel::kInfo, "player: output device switched");
+    return true;
+  }
+
   void ProducerLoop() {
     AudioDecoder decoder;
     AudioResampler resampler;
@@ -491,6 +544,15 @@ struct PlayerEngine::Impl {
     float track_gain = 1.0f;
 
     while (!stopping.load()) {
+      if (device_change.exchange(false)) {
+        if (!ApplyDeviceChange(&decoder, &resampler, source_channels)) {
+          decoder.Close();
+          if (!StepForward(false)) {
+            break;
+          }
+        }
+        continue;
+      }
       if (manual_previous.exchange(false)) {
         decoder.Close();
         if (!StepBack()) {
@@ -1067,6 +1129,35 @@ nopemusic_status PlayerEngine::SetMuted(bool muted) {
 }
 
 bool PlayerEngine::muted() const { return impl_->muted.load(); }
+
+nopemusic_status PlayerEngine::SetOutputDevice(const char* device_id_utf8) {
+  std::lock_guard<std::mutex> lock(impl_->mutex);
+  {
+    std::lock_guard<std::mutex> out(impl_->output_mutex);
+    impl_->device_id = device_id_utf8 != nullptr ? device_id_utf8 : "";
+  }
+
+  if (!impl_->producer_running.load()) {
+    // Idle: drop the current output so the next Play opens the new device with
+    // its own format hint instead of reusing the old endpoint.
+    std::lock_guard<std::mutex> out(impl_->output_mutex);
+    if (impl_->output) {
+      impl_->output->Close();
+      impl_->output.reset();
+    }
+    impl_->output_ready = false;
+    return NOPEMUSIC_OK;
+  }
+
+  impl_->device_change.store(true);
+  impl_->Notify();
+  return NOPEMUSIC_OK;
+}
+
+std::string PlayerEngine::output_device() const {
+  std::lock_guard<std::mutex> lock(impl_->output_mutex);
+  return impl_->device_id;
+}
 
 std::int64_t PlayerEngine::PositionMs() const { return impl_->PositionMs(); }
 

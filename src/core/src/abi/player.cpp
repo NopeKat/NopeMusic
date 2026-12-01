@@ -1,8 +1,11 @@
 #include "player.h"
 
+#include <cstring>
 #include <new>
 #include <string>
+#include <vector>
 
+#include "audio/audio_devices.h"
 #include "playback/playback_state.h"
 #include "playback/player_engine.h"
 #include "status.h"
@@ -322,4 +325,76 @@ extern "C" nopemusic_playback_state nopemusic_player_state(
     default:
       return NOPEMUSIC_PLAYBACK_STOPPED;
   }
+}
+
+namespace {
+
+void CopyDeviceText(char* destination, std::size_t capacity,
+                    const std::string& text, uint32_t bit, uint32_t* flags) {
+  const std::size_t copy = text.size() < capacity - 1 ? text.size() : capacity - 1;
+  if (copy > 0) {
+    std::memcpy(destination, text.data(), copy);
+  }
+  destination[copy] = '\0';
+  if (text.size() > copy) {
+    *flags |= bit;
+  }
+}
+
+}  // namespace
+
+extern "C" uint32_t nopemusic_audio_output_device_count(void) {
+  return static_cast<uint32_t>(
+      nope::music::EnumerateAudioOutputDevices().size());
+}
+
+extern "C" nopemusic_status nopemusic_audio_output_device_info(
+    uint32_t index, nopemusic_audio_device* out_device) {
+  if (out_device == nullptr ||
+      out_device->struct_size < sizeof(nopemusic_audio_device)) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  const std::vector<nope::music::AudioDeviceInfo> devices =
+      nope::music::EnumerateAudioOutputDevices();
+  if (index >= devices.size()) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+
+  const nope::music::AudioDeviceInfo& device = devices[index];
+  out_device->flags = 0;
+  out_device->is_default = device.is_default ? 1 : 0;
+  CopyDeviceText(out_device->id, sizeof(out_device->id), device.id, 1u,
+                 &out_device->flags);
+  CopyDeviceText(out_device->name, sizeof(out_device->name), device.name, 2u,
+                 &out_device->flags);
+  return NOPEMUSIC_OK;
+}
+
+extern "C" nopemusic_status nopemusic_player_set_output_device(
+    nopemusic_player* player, const char* device_id_utf8) {
+  if (player == nullptr) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return player->engine.SetOutputDevice(device_id_utf8);
+}
+
+extern "C" nopemusic_status nopemusic_player_output_device(
+    const nopemusic_player* player, char* out_device_id, uint32_t capacity,
+    uint32_t* out_length) {
+  if (player == nullptr || out_length == nullptr ||
+      (out_device_id == nullptr && capacity > 0)) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  const std::string id = player->engine.output_device();
+  *out_length = static_cast<uint32_t>(id.size());
+  if (capacity == 0) {
+    return NOPEMUSIC_OK;
+  }
+  const std::size_t copy =
+      id.size() < capacity - 1 ? id.size() : capacity - 1;
+  if (copy > 0) {
+    std::memcpy(out_device_id, id.data(), copy);
+  }
+  out_device_id[copy] = '\0';
+  return NOPEMUSIC_OK;
 }

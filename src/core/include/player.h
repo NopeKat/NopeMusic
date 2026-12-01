@@ -109,6 +109,35 @@ nopemusic_status nopemusic_player_has_device(const nopemusic_player* player,
 // Returns STOPPED once the queue has played to its end.
 nopemusic_playback_state nopemusic_player_state(const nopemusic_player* player);
 
+#define NOPEMUSIC_DEVICE_ID_LENGTH 1024
+#define NOPEMUSIC_DEVICE_NAME_LENGTH 256
+
+// One render endpoint. id is the platform's stable endpoint string and is what
+// nopemusic_player_set_output_device expects; name is for display only, and
+// flags bit 0 marks a truncated name.
+typedef struct nopemusic_audio_device {
+  uint32_t struct_size;
+  uint32_t flags;
+  int32_t is_default;
+  char id[NOPEMUSIC_DEVICE_ID_LENGTH];
+  char name[NOPEMUSIC_DEVICE_NAME_LENGTH];
+} nopemusic_audio_device;
+
+// Enumerates active render endpoints. Index order is stable for one call only;
+// pass an empty id to set_output_device to follow the system default again.
+uint32_t nopemusic_audio_output_device_count(void);
+nopemusic_status nopemusic_audio_output_device_info(
+    uint32_t index, nopemusic_audio_device* out_device);
+
+// Pins the output endpoint; the switch happens on the playback thread, and a
+// paused or playing queue resumes at the current position. An empty or null
+// string restores "follow system default".
+nopemusic_status nopemusic_player_set_output_device(
+    nopemusic_player* player, const char* device_id_utf8);
+nopemusic_status nopemusic_player_output_device(
+    const nopemusic_player* player, char* out_device_id, uint32_t capacity,
+    uint32_t* out_length);
+
 #ifdef __cplusplus
 }
 #endif

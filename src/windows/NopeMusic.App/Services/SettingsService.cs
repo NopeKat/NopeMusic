@@ -32,6 +32,9 @@ public sealed class AppSettings
 
     public string LastScanRoot { get; set; } = string.Empty;
 
+    /// <summary>Pinned render endpoint id; empty follows the system default.</summary>
+    public string OutputDevice { get; set; } = string.Empty;
+
     public List<string> Queue { get; set; } = new();
 
     public List<float> Equalizer { get; set; } = new() { 0, 0, 0, 0, 0 };
@@ -109,6 +112,7 @@ public sealed class SettingsService
             settings.RepeatMode = 0;
         }
         settings.LastScanRoot ??= string.Empty;
+        settings.OutputDevice ??= string.Empty;
         settings.Window ??= new WindowGeometry();
         if (settings.Window.Width < 600 || settings.Window.Height < 400)
         {

@@ -52,6 +52,7 @@ set(NOPEMUSIC_CORE_SOURCES
   src/playback/player_engine.cpp
   src/audio/ring_buffer.cpp
   src/audio/null_output.cpp
+  src/audio/audio_devices.cpp
   src/util/sha256.cpp
   src/util/logging.cpp
   src/storage/database.cpp

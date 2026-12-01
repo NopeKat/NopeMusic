@@ -64,6 +64,12 @@ class PlayerEngine {
   nopemusic_status SetMuted(bool muted);
   bool muted() const;
 
+  // Pins the render endpoint by its platform id; an empty string follows the
+  // system default again. Takes effect immediately: the output is reopened and
+  // playback resumes at the current position.
+  nopemusic_status SetOutputDevice(const char* device_id_utf8);
+  std::string output_device() const;
+
   std::int64_t PositionMs() const;
   std::int64_t DurationMs() const;
 

@@ -24,6 +24,11 @@
       "name": "windows-x64-debug",
       "configurePreset": "windows-x64-debug",
       "configuration": "Debug"
+    },
+    {
+      "name": "windows-x64-release",
+      "configurePreset": "windows-x64-debug",
+      "configuration": "Release"
     }
   ],
   "testPresets": [
@@ -31,6 +36,14 @@
       "name": "windows-x64-debug",
       "configurePreset": "windows-x64-debug",
       "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-x64-release",
+      "configurePreset": "windows-x64-debug",
+      "configuration": "Release",
       "output": {
         "outputOnFailure": true
       }

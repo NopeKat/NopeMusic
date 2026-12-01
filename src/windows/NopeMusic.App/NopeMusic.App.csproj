@@ -30,7 +30,23 @@
     Stage the native core and its FFmpeg runtime next to the app so P/Invoke
     works from a clean checkout once the CMake build has produced the core.
   -->
-  <Target Name="CopyNativeDependencies" AfterTargets="Build">
+  <!--
+    dotnet publish omits compiled XAML (.xbf) for unpackaged WinUI 3 apps.
+    Without those files Application.LoadComponent fails at startup with
+    0xc000027b. Copy them from the intermediate output, preserving the
+    Resources subdirectory layout used by the build output.
+  -->
+  <Target Name="CopyXamlBinaryFilesToPublish" AfterTargets="Publish">
+    <ItemGroup>
+      <XbfFiles Include="$(IntermediateOutputPath)**/*.xbf"
+                Exclude="$(IntermediateOutputPath)embed/**/*.xbf" />
+    </ItemGroup>
+    <Copy SourceFiles="@(XbfFiles)"
+          DestinationFiles="@(XbfFiles->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="CopyNativeDependencies" AfterTargets="Build;Publish">
     <PropertyGroup>
       <NopeMusicRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\'))</NopeMusicRepoRoot>
       <NopeMusicCoreDll>$(NopeMusicRepoRoot)build\windows\x64-vs2026\src\core\$(Configuration)\nope_music.dll</NopeMusicCoreDll>
@@ -48,6 +64,10 @@
 
     <Copy SourceFiles="@(NopeMusicFfmpegDll);$(NopeMusicCoreDll)"
           DestinationFolder="$(TargetDir)"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(NopeMusicFfmpegDll);$(NopeMusicCoreDll)"
+          DestinationFolder="$(PublishDir)"
+          Condition="'$(PublishDir)' != ''"
           SkipUnchangedFiles="true" />
   </Target>
 

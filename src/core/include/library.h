@@ -90,6 +90,11 @@ nopemusic_status nopemusic_library_cancel_scan(nopemusic_library* library);
 // Removes one indexed track; the file on disk is left untouched.
 nopemusic_status nopemusic_library_remove_track(
     nopemusic_library* library, uint64_t track_id);
+// Replaces the editable metadata of one indexed track. The next full scan may
+// overwrite these values again when the file itself changes.
+nopemusic_status nopemusic_library_update_track(
+    nopemusic_library* library, uint64_t track_id, const char* title_utf8,
+    const char* artist_utf8, const char* album_utf8, int32_t year);
 
 // Counts indexed tracks that are not flagged missing.
 nopemusic_status nopemusic_library_track_count(

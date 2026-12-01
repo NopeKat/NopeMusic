@@ -153,6 +153,17 @@ extern "C" nopemusic_status nopemusic_library_remove_track(
   return library->impl->RemoveTrack(track_id);
 }
 
+extern "C" nopemusic_status nopemusic_library_update_track(
+    nopemusic_library* library, uint64_t track_id, const char* title_utf8,
+    const char* artist_utf8, const char* album_utf8, int32_t year) {
+  if (library == nullptr || title_utf8 == nullptr || artist_utf8 == nullptr ||
+      album_utf8 == nullptr) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return library->impl->UpdateTrackMetadata(
+      track_id, title_utf8, artist_utf8, album_utf8, year);
+}
+
 extern "C" nopemusic_status nopemusic_library_track_count(
     const nopemusic_library* library, uint64_t* out_count) {
   if (library == nullptr || out_count == nullptr) {

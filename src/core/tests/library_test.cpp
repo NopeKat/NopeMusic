@@ -501,6 +501,37 @@ NOPE_TEST(removes_a_track_from_the_library) {
   NOPE_CHECK_EQ(library->RemoveTrack(rows[0].id), NOPEMUSIC_OK);
 }
 
+NOPE_TEST(updates_track_metadata) {
+  TempDir temp;
+  const fs::path root = temp.path() / "music";
+  fs::create_directories(root);
+  NOPE_CHECK(CopyFixture("sine_1s.wav", root / "one.wav"));
+
+  std::unique_ptr<nope::music::Library> library;
+  const fs::path database = temp.path() / "library.db";
+  NOPE_CHECK_EQ(nope::music::Library::Open(ToUtf8(database).c_str(), &library),
+                NOPEMUSIC_OK);
+  nope::music::ScanTotals totals;
+  NOPE_CHECK_EQ(library->Scan(ToUtf8(root).c_str(), &totals), NOPEMUSIC_OK);
+
+  std::vector<nope::music::TrackRow> rows;
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(rows.size(), std::size_t{1});
+
+  NOPE_CHECK_EQ(library->UpdateTrackMetadata(rows[0].id, "New title",
+                                              "New artist", "New album", 2024),
+                NOPEMUSIC_OK);
+  rows.clear();
+  NOPE_CHECK_EQ(library->QueryTracks(0, 10, &rows), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(rows.size(), std::size_t{1});
+  NOPE_CHECK_EQ(rows[0].title, std::string("New title"));
+  NOPE_CHECK_EQ(rows[0].artist, std::string("New artist"));
+  NOPE_CHECK_EQ(rows[0].album, std::string("New album"));
+  NOPE_CHECK_EQ(rows[0].year, 2024);
+  NOPE_CHECK_EQ(library->ArtistCount(), 1u);
+  NOPE_CHECK_EQ(library->AlbumCount(), 1u);
+}
+
 int main(int argc, char** argv) {
   NOPE_RUN(argc, argv, "library_test");
 }

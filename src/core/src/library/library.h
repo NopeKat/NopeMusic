@@ -74,6 +74,10 @@ class Library {
   void SetScanProgressSink(ScanProgressSink sink);
   void CancelScan();
   nopemusic_status RemoveTrack(std::uint64_t track_id);
+  nopemusic_status UpdateTrackMetadata(std::uint64_t track_id,
+                                       const std::string& title,
+                                       const std::string& artist,
+                                       const std::string& album, int year);
 
   nopemusic_status Scan(const char* root_utf8, ScanTotals* totals);
 

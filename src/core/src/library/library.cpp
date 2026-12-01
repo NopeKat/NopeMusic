@@ -518,6 +518,34 @@ nopemusic_status Library::RemoveTrack(std::uint64_t track_id) {
   return NOPEMUSIC_OK;
 }
 
+nopemusic_status Library::UpdateTrackMetadata(std::uint64_t track_id,
+                                               const std::string& title,
+                                               const std::string& artist,
+                                               const std::string& album,
+                                               int year) {
+  Statement update(*database_,
+                   "UPDATE tracks SET title = ?1, artist = ?2, album = ?3, "
+                   "year = ?4 WHERE id = ?5;");
+  if (!update.valid()) {
+    return NOPEMUSIC_ERROR_IO;
+  }
+  update.BindText(1, title);
+  update.BindText(2, artist);
+  update.BindText(3, album);
+  update.BindInt64(4, year);
+  update.BindInt64(5, static_cast<std::int64_t>(track_id));
+  if (!update.Execute()) {
+    Log(LogLevel::kError, "library: update track failed");
+    return NOPEMUSIC_ERROR_IO;
+  }
+  if (!RefreshAggregates()) {
+    return NOPEMUSIC_ERROR_IO;
+  }
+  Log(LogLevel::kInfo,
+      "library: updated track " + std::to_string(track_id));
+  return NOPEMUSIC_OK;
+}
+
 std::uint64_t Library::TrackCount() const {
   Statement statement(*database_,
                       "SELECT COUNT(*) FROM tracks WHERE missing = 0;");

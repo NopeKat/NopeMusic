@@ -101,8 +101,8 @@ public partial class App : Application
         }
 
         Main = new MainWindow(this);
+        ApplyWindowIcon(Main.AppWindow);
         Main.Activate();
-
         if (Player is not null)
         {
             try
@@ -232,6 +232,26 @@ public partial class App : Application
         }, token);
     }
 
+    // An unpackaged WinUI window starts with the generic executable icon. The
+    // shipped .ico carries 14/16/20/24/32/48/64/128/256 entries so the caption,
+    // the taskbar and the tray each pick their native size instead of scaling.
+    private void ApplyWindowIcon(Microsoft.UI.Windowing.AppWindow window)
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets",
+                                    "NopeMusic.ico");
+            if (File.Exists(path))
+            {
+                window.SetIcon(path);
+            }
+        }
+        catch (Exception exception)
+        {
+            Log?.Error("window icon failed: " + exception.Message);
+        }
+    }
+
     public void ShowMainWindow()
     {
         if (Main is null)
@@ -269,6 +289,7 @@ public partial class App : Application
         if (Mini is null)
         {
             Mini = new MiniPlayerWindow(this);
+            ApplyWindowIcon(Mini.AppWindow);
         }
         Mini.Activate();
     }

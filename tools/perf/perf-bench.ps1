@@ -69,7 +69,8 @@ Skips the throwaway first launch that warms the shell.
 Writes the result to this file. Defaults to build/perf/perf-<configuration>.json.
 
 .PARAMETER Keep
-Keeps the generated fixtures and the seeded app data for inspection.
+Keeps the generated fixtures under build/perf for inspection. The saved app
+data is restored either way.
 #>
 param(
   [string]$App,

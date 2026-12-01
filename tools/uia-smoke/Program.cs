@@ -97,18 +97,36 @@ internal static class Program
 
             Console.WriteLine(
                 $"item='{item.Current.Name}' rect={item.Current.BoundingRectangle}");
-            ForceForeground(process.MainWindowHandle);
-            Thread.Sleep(300);
-            Select(item);
-            DoubleClick(item);
 
             var title = WaitForElement(window, "CurrentTitle", 10);
-            if (title is null || !WaitForTitle(title, 15))
+            if (title is null)
+            {
+                return Fail("current title missing");
+            }
+
+            // A window that has just been built and launched is often not
+            // allowed to take the foreground yet, so the first click lands on
+            // whatever is on top. Retry instead of failing the whole run.
+            var started = false;
+            for (var attempt = 1; attempt <= 4 && !started; attempt++)
+            {
+                ForceForeground(process.MainWindowHandle);
+                Thread.Sleep(300);
+                Select(item);
+                Thread.Sleep(100);
+                DoubleClick(item);
+                started = WaitForTitle(title, attempt == 1 ? 4 : 6);
+                if (!started)
+                {
+                    Console.WriteLine($"attempt {attempt} did not start playback");
+                }
+            }
+            if (!started)
             {
                 var status = WaitForElement(window, "StatusText", 2);
-                var current = title?.Current.Name ?? "<missing>";
                 Console.Error.WriteLine(
-                    $"title='{current}' status='{status?.Current.Name}'");
+                    $"title='{title.Current.Name}' status='{status?.Current.Name}' " +
+                    $"foreground={GetForegroundWindow() == process.MainWindowHandle}");
                 return Fail("playback did not start");
             }
 

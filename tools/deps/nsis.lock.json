@@ -1,0 +1,15 @@
+{
+  "name": "nsis",
+  "version": "3.12",
+  "asset": "nsis-3.12-setup.exe",
+  "url": "https://download.bleachbit.org/dependency/nsis-3.12-setup.exe",
+  "official_url": "https://sourceforge.net/projects/nsis/files/NSIS%203/3.12/nsis-3.12-setup.exe/download",
+  "size": 1566914,
+  "sha256": "3bc2b06253a7e4957111be152ac6a536e0c7478a706e19da814038db5d706495",
+  "cache_file": ".deps/cache/nsis-3.12-setup.exe",
+  "install_dir": ".deps/install/nsis-3.12",
+  "required_files": [
+    "makensis.exe"
+  ],
+  "note": "SourceForge serves a browser interstitial to non-interactive clients here; the BleachBit mirror hosts the same installer. The cached file is verified by size and SHA-256, and makensis /VERSION reports v3.12."
+}

@@ -105,6 +105,28 @@ if ($sqlite) {
   }
 }
 
+$nsis = Read-Lock "nsis"
+if ($nsis) {
+  Test-CachedArchive -Entry $nsis -Name "nsis"
+  $install = Join-Path $RepoRoot $nsis.install_dir
+  foreach ($relative in $nsis.required_files) {
+    if (-not (Test-Path -LiteralPath (Join-Path $install $relative))) {
+      Write-Host "FAIL nsis: missing $relative"
+      $script:failed++
+    }
+  }
+  $makensis = Join-Path $install "makensis.exe"
+  if (Test-Path -LiteralPath $makensis) {
+    $version = (& $makensis /VERSION | Out-String).Trim()
+    if ($version -ne "v$($nsis.version)") {
+      Write-Host "FAIL nsis: version $version != v$($nsis.version)"
+      $script:failed++
+    } else {
+      Write-Host "PASS nsis version: $version"
+    }
+  }
+}
+
 if ($failed -gt 0) {
   Write-Host "$failed check(s) failed; run tools/deps/fetch-deps.ps1"
   exit 1

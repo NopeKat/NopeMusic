@@ -160,4 +160,31 @@ if ($sqliteReady) {
   }
 }
 
+$nsis = Get-LockFile "nsis"
+$nsisArchive = Get-Archive -Entry $nsis -Name "nsis" -Force:$Force
+$nsisInstall = Join-Path $RepoRoot $nsis.install_dir
+$nsisReady = $true
+foreach ($relative in $nsis.required_files) {
+  if (-not (Test-Path -LiteralPath (Join-Path $nsisInstall $relative))) {
+    $nsisReady = $false
+    break
+  }
+}
+
+if ($nsisReady) {
+  Write-Host "SKIP nsis: already installed"
+} else {
+  if (Test-Path -LiteralPath $nsisInstall) {
+    Remove-Item -LiteralPath $nsisInstall -Recurse -Force
+  }
+  New-Item -ItemType Directory -Path (Split-Path -Parent $nsisInstall) -Force | Out-Null
+  Write-Host "INSTALL nsis -> $nsisInstall"
+  Start-Process -FilePath $nsisArchive -ArgumentList "/S /D=$nsisInstall" -Wait
+  foreach ($relative in $nsis.required_files) {
+    if (-not (Test-Path -LiteralPath (Join-Path $nsisInstall $relative))) {
+      throw "nsis: installer did not produce $relative"
+    }
+  }
+}
+
 Write-Host "Dependencies are ready under .deps ($TargetName)"

@@ -173,6 +173,7 @@
             <PivotItem x:Name="TracksPage">
                 <ListView x:Name="TrackList"
                           SelectionMode="Extended"
+                          Padding="0"
                           DoubleTapped="OnTrackDoubleTapped"
                           KeyDown="OnTrackListKeyDown"
                           AutomationProperties.AutomationId="TrackList">
@@ -188,7 +189,7 @@
                     </ListView.ContextFlyout>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid ColumnSpacing="12" Padding="0,8">
+                            <Grid ColumnSpacing="12" Padding="8,6">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
@@ -201,8 +202,13 @@
                                         CornerRadius="4"
                                         Background="{ThemeResource ControlFillColorDefaultBrush}"
                                         VerticalAlignment="Center">
-                                    <Image Source="{Binding CoverSource}"
-                                           Stretch="UniformToFill" />
+                                    <Grid>
+                                        <FontIcon Glyph="&#xE8D6;"
+                                                  FontSize="16"
+                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Image Source="{Binding CoverSource}"
+                                               Stretch="UniformToFill" />
+                                    </Grid>
                                 </Border>
 
                                 <StackPanel Grid.Column="1"
@@ -246,8 +252,13 @@
                                 <Border Height="160"
                                         CornerRadius="4"
                                         Background="{ThemeResource ControlFillColorDefaultBrush}">
-                                    <Image Source="{Binding CoverSource}"
-                                           Stretch="UniformToFill" />
+                                    <Grid>
+                                        <FontIcon Glyph="&#xE8D6;"
+                                                  FontSize="32"
+                                                  Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                        <Image Source="{Binding CoverSource}"
+                                               Stretch="UniformToFill" />
+                                    </Grid>
                                 </Border>
                                 <TextBlock Text="{Binding Name}"
                                            Style="{StaticResource BodyTextBlockStyle}"
@@ -316,7 +327,12 @@
                             Height="56"
                             CornerRadius="4"
                             Background="{ThemeResource ControlFillColorDefaultBrush}">
-                        <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                        <Grid>
+                            <FontIcon Glyph="&#xE8D6;"
+                                      FontSize="20"
+                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                            <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                        </Grid>
                     </Border>
 
                     <StackPanel Grid.Column="1"

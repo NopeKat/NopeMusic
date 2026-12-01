@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -178,9 +179,11 @@ public sealed partial class MainWindow : Window
             }
             else
             {
+                // Nothing to report once the library is up: an idle window
+                // collapses the strip instead of sitting on a "Ready" line.
                 StatusText.Text = _allTracks.Count == 0
                     ? _localization.T("status_empty")
-                    : _localization.T("status_ready");
+                    : string.Empty;
             }
         }
         catch (Exception exception)
@@ -229,13 +232,22 @@ public sealed partial class MainWindow : Window
         try
         {
             SystemBackdrop = new MicaBackdrop();
+            _app.Log?.Info(
+                $"shell: mica supported={MicaController.IsSupported()}");
         }
         catch
         {
             // Windows 10 has no Mica controller; the window keeps its solid
             // background and everything else still works.
+            _app.Log?.Info("shell: mica unavailable");
         }
     }
+
+    private static TextBlock TabHeader(string text) => new()
+    {
+        Text = text,
+        Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"]
+    };
 
     private void SetName(DependencyObject element, string key) =>
         AutomationProperties.SetName(element, _localization.T(key));
@@ -276,9 +288,11 @@ public sealed partial class MainWindow : Window
         AppTitle.Text = "NopeMusic";
         ScanButtonText.Text = _localization.T("scan");
         SearchBox.PlaceholderText = _localization.T("search_placeholder");
-        TracksPage.Header = _localization.T("tracks");
-        AlbumsPage.Header = _localization.T("albums");
-        ArtistsPage.Header = _localization.T("artists");
+        // Pivot renders a bare string with its own oversized header style; a
+        // TextBlock keeps the tabs at body size instead of page title size.
+        TracksPage.Header = TabHeader(_localization.T("tracks"));
+        AlbumsPage.Header = TabHeader(_localization.T("albums"));
+        ArtistsPage.Header = TabHeader(_localization.T("artists"));
         ClearFilterText.Text = _localization.T("clear_filter");
         CancelScanText.Text = _localization.T("cancel_scan");
         PlaySelectedMenuItem.Text = _localization.T("play_selected");

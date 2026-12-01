@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NopeMusic 应用图标母版（master），不要直接改 Assets\NopeMusic.ico。
+
+  改动流程：编辑本文件 -> 运行
+    pwsh -File tools/icons/build-icon.ps1
+  由脚本重新栅格化并写出 Assets\NopeMusic.ico 的 14 个尺寸条目。
+
+  画布 2048，圆角 rx 取 448（占边长 21.9%），所有几何量都是这一版设计，
+  换比例请整体同步，避免各尺寸之间圆角/环宽不一致。
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048" width="2048" height="2048" role="img" aria-label="NopeMusic">
+  <rect width="2048" height="2048" rx="448" fill="#E8EDF5"/>
+  <circle cx="1024" cy="1024" r="592" fill="none" stroke="#101318" stroke-width="80" opacity="0.14"/>
+  <path d="M1024 432 A592 592 0 1 1 432 1024" fill="none" stroke="#101318" stroke-width="96" stroke-linecap="round"/>
+  <path d="M848 736 L1328 1024 L848 1312 Z" fill="#101318" stroke="#101318" stroke-width="112" stroke-linejoin="round"/>
+</svg>

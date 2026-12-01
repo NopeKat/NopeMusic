@@ -182,6 +182,10 @@
                         <MenuFlyout>
                             <MenuFlyoutItem x:Name="PlaySelectedMenuItem"
                                             Click="OnPlaySelectedClicked" />
+                            <MenuFlyoutItem x:Name="PlayNextMenuItem"
+                                            Click="OnPlayNextClicked" />
+                            <MenuFlyoutItem x:Name="AddToQueueMenuItem"
+                                            Click="OnAddToQueueClicked" />
                             <MenuFlyoutItem x:Name="RevealMenuItem"
                                             Click="OnRevealSelectedClicked" />
                             <MenuFlyoutItem x:Name="RemoveMenuItem"
@@ -368,6 +372,10 @@
                                    AutomationProperties.AutomationId="CurrentTitle" />
                         <TextBlock x:Name="CurrentArtist"
                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="NextTrackText"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 

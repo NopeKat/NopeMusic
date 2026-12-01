@@ -58,6 +58,14 @@ internal static unsafe partial class NativeMethods
     private static partial int PlayerSetQueueRaw(IntPtr player, IntPtr paths,
                                                  UIntPtr count);
 
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_append_queue")]
+    private static partial int PlayerAppendQueueRaw(IntPtr player, IntPtr paths,
+                                                    UIntPtr count);
+
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_insert_next")]
+    private static partial int PlayerInsertNextRaw(IntPtr player, IntPtr paths,
+                                                   UIntPtr count);
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_play")]
     internal static partial int PlayerPlay(IntPtr player);
 
@@ -102,7 +110,20 @@ internal static unsafe partial class NativeMethods
                                                         IntPtr callback,
                                                         IntPtr userData);
 
-    internal static int PlayerSetQueue(IntPtr player, string[] paths)
+    internal static int PlayerSetQueue(IntPtr player, string[] paths) =>
+        PlayerQueueCall(paths, raw => PlayerSetQueueRaw(
+            player, raw.Address, raw.Count));
+
+    internal static int PlayerAppendQueue(IntPtr player, string[] paths) =>
+        PlayerQueueCall(paths, raw => PlayerAppendQueueRaw(
+            player, raw.Address, raw.Count));
+
+    internal static int PlayerInsertNext(IntPtr player, string[] paths) =>
+        PlayerQueueCall(paths, raw => PlayerInsertNextRaw(
+            player, raw.Address, raw.Count));
+
+    private static int PlayerQueueCall(
+        string[] paths, Func<(IntPtr Address, UIntPtr Count), int> call)
     {
         if (paths.Length == 0)
         {
@@ -118,8 +139,8 @@ internal static unsafe partial class NativeMethods
             var handle = GCHandle.Alloc(pointers, GCHandleType.Pinned);
             try
             {
-                return PlayerSetQueueRaw(player, handle.AddrOfPinnedObject(),
-                                         (UIntPtr)paths.Length);
+                return call((handle.AddrOfPinnedObject(),
+                             (UIntPtr)paths.Length));
             }
             finally
             {

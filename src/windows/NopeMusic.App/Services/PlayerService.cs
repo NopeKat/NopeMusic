@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using NopeMusic.App.Native;
@@ -13,6 +14,7 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
     private readonly DispatcherQueue _dispatcher;
     private readonly GCHandle _selfHandle;
     private IntPtr _player;
+    private bool _hasQueue;
 
     public PlayerService(DispatcherQueue dispatcher)
     {
@@ -57,7 +59,51 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
             ordered[i] = paths[(startIndex + i) % paths.Count];
         }
         ThrowIfFailed(NativeMethods.PlayerSetQueue(_player, ordered), "设置队列");
+        _hasQueue = true;
         ThrowIfFailed(NativeMethods.PlayerPlay(_player), "开始播放");
+    }
+
+    public bool HasQueue => _hasQueue;
+
+    public void LoadQueue(IReadOnlyList<string> paths, int startIndex)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        if (startIndex < 0 || startIndex >= paths.Count)
+        {
+            startIndex = 0;
+        }
+        var ordered = new string[paths.Count];
+        for (var i = 0; i < paths.Count; i++)
+        {
+            ordered[i] = paths[(startIndex + i) % paths.Count];
+        }
+        ThrowIfFailed(NativeMethods.PlayerSetQueue(_player, ordered), "恢复队列");
+        _hasQueue = true;
+    }
+
+    public void AppendQueue(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        ThrowIfFailed(NativeMethods.PlayerAppendQueue(_player, paths.ToArray()),
+                      "追加队列");
+        _hasQueue = true;
+    }
+
+    public void InsertNext(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        ThrowIfFailed(NativeMethods.PlayerInsertNext(_player, paths.ToArray()),
+                      "插入下一首");
+        _hasQueue = true;
     }
 
     public void Play() => NativeMethods.PlayerPlay(_player);

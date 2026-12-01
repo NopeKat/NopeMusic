@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -30,6 +31,10 @@ public sealed class AppSettings
     public int RepeatMode { get; set; }
 
     public string LastScanRoot { get; set; } = string.Empty;
+
+    public List<string> Queue { get; set; } = new();
+
+    public long QueuePositionMs { get; set; }
 
     public WindowGeometry Window { get; set; } = new();
 }

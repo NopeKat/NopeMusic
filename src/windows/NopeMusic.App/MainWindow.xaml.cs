@@ -56,6 +56,8 @@ public sealed partial class MainWindow : Window
     private TrackItem? _currentTrack;
     private LyricsDocument _lyrics = LyricsDocument.Empty;
     private int _lyricIndex = -1;
+    private readonly List<string> _queuePaths = new();
+    private int _queueIndex = -1;
     // Stays true until the constructor has finished wiring fields; XAML loads
     // Slider values before the constructor body runs.
     private bool _suppressUi = true;
@@ -188,6 +190,7 @@ public sealed partial class MainWindow : Window
                     ? _localization.T("status_empty")
                     : string.Empty;
             }
+            RestoreQueue();
         }
         catch (Exception exception)
         {
@@ -305,6 +308,8 @@ public sealed partial class MainWindow : Window
         ClearFilterText.Text = _localization.T("clear_filter");
         CancelScanText.Text = _localization.T("cancel_scan");
         PlaySelectedMenuItem.Text = _localization.T("play_selected");
+        PlayNextMenuItem.Text = _localization.T("play_next");
+        AddToQueueMenuItem.Text = _localization.T("add_to_queue");
         RevealMenuItem.Text = _localization.T("reveal_in_explorer");
         RemoveMenuItem.Text = _localization.T("remove_from_library");
         ThemeLabel.Text = _localization.T("theme");
@@ -320,6 +325,7 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(VolumeSlider, _localization.T("volume"));
         ToolTipService.SetToolTip(ModeCombo, _localization.T("play_mode"));
         UpdateMuteButton();
+        UpdateNextTrack();
 
         // Icon buttons carry no text of their own, so the accessible name has
         // to be set explicitly or a screen reader only says "button".
@@ -791,7 +797,9 @@ public sealed partial class MainWindow : Window
         var start = paths.IndexOf(track.Path);
         try
         {
-            _player.PlayQueue(paths, start < 0 ? 0 : start);
+            var startIndex = start < 0 ? 0 : start;
+            _player.PlayQueue(paths, startIndex);
+            SetQueueState(paths, startIndex);
         }
         catch (Exception exception)
         {
@@ -827,11 +835,147 @@ public sealed partial class MainWindow : Window
         {
             _app.Log?.Info("shell: play external file " + path);
             _player.PlayQueue(new[] { path }, 0);
+            _queuePaths.Clear();
+            _queuePaths.Add(path);
+            _queueIndex = 0;
+            UpdateNextTrack();
+            ScheduleQueueSave();
         }
         catch (Exception exception)
         {
             StatusText.Text = _localization.T("status_play_failed", exception.Message);
             _app.Log?.Error("shell: external play failed: " + exception.Message);
+        }
+    }
+
+    private void OnPlayNextClicked(object sender, RoutedEventArgs e) =>
+        EnqueueSelected(playNext: true);
+
+    private void OnAddToQueueClicked(object sender, RoutedEventArgs e) =>
+        EnqueueSelected(playNext: false);
+
+    private void EnqueueSelected(bool playNext)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+        var tracks = SelectedTracks();
+        var paths = tracks
+            .Where(track => !string.IsNullOrEmpty(track.Path))
+            .Select(track => track.Path)
+            .ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        if (!_player.HasQueue)
+        {
+            PlayTracks(tracks);
+            return;
+        }
+
+        try
+        {
+            if (playNext)
+            {
+                _player.InsertNext(paths);
+                var insert = Math.Clamp(_queueIndex + 1, 0, _queuePaths.Count);
+                _queuePaths.InsertRange(insert, paths);
+            }
+            else
+            {
+                _player.AppendQueue(paths);
+                _queuePaths.AddRange(paths);
+            }
+            UpdateNextTrack();
+            ScheduleQueueSave();
+            StatusText.Text = _localization.T(
+                playNext ? "status_play_next" : "status_queued", paths.Count);
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _app.Log?.Error("shell: queue update failed: " + exception.Message);
+        }
+    }
+
+    private void SetQueueState(IReadOnlyList<string> paths, int startIndex)
+    {
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        if (startIndex < 0 || startIndex >= paths.Count)
+        {
+            startIndex = 0;
+        }
+        _queuePaths.Clear();
+        for (var i = 0; i < paths.Count; i++)
+        {
+            _queuePaths.Add(paths[(startIndex + i) % paths.Count]);
+        }
+        _queueIndex = 0;
+        UpdateNextTrack();
+        ScheduleQueueSave();
+    }
+
+    private void UpdateNextTrack()
+    {
+        var next = _queueIndex >= 0 && _queueIndex + 1 < _queuePaths.Count
+            ? _queuePaths[_queueIndex + 1]
+            : null;
+        NextTrackText.Text = string.IsNullOrEmpty(next)
+            ? string.Empty
+            : _localization.T("next_track_label", Path.GetFileName(next));
+    }
+
+    private void ScheduleQueueSave()
+    {
+        if (_queuePaths.Count == 0)
+        {
+            _settings.Current.Queue = new List<string>();
+            _settings.Current.QueuePositionMs = 0;
+        }
+        else
+        {
+            var start = Math.Clamp(_queueIndex < 0 ? 0 : _queueIndex, 0,
+                                   _queuePaths.Count - 1);
+            var ordered = _queuePaths.Skip(start)
+                .Concat(_queuePaths.Take(start))
+                .ToList();
+            _settings.Current.Queue = ordered;
+            _settings.Current.QueuePositionMs = _player?.Progress().PositionMs ?? 0;
+        }
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void RestoreQueue()
+    {
+        if (_player is null)
+        {
+            return;
+        }
+        var paths = _settings.Current.Queue
+            .Where(path => !string.IsNullOrEmpty(path) && File.Exists(path))
+            .ToList();
+        if (paths.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            _player.LoadQueue(paths, 0);
+            _queuePaths.Clear();
+            _queuePaths.AddRange(paths);
+            _queueIndex = 0;
+            UpdateNextTrack();
+            _app.Log?.Info($"shell: restored queue count={paths.Count}");
+        }
+        catch (Exception exception)
+        {
+            _app.Log?.Error("shell: restore queue failed: " + exception.Message);
         }
     }
 
@@ -852,6 +996,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _player.PlayQueue(paths, 0);
+            SetQueueState(paths, 0);
         }
         catch (Exception exception)
         {
@@ -933,7 +1078,17 @@ public sealed partial class MainWindow : Window
     private void OnTrackChanged(string path)
     {
         _currentTrack = FindTrack(path);
+        _queueIndex = _queuePaths.FindIndex(item =>
+            string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
+        if (_queueIndex < 0)
+        {
+            _queuePaths.Clear();
+            _queuePaths.Add(path);
+            _queueIndex = 0;
+        }
         LoadLyrics(path);
+        UpdateNextTrack();
+        ScheduleQueueSave();
         UpdatePlayingMarker(_currentTrack);
         if (_currentTrack is null)
         {
@@ -1022,6 +1177,8 @@ public sealed partial class MainWindow : Window
         CurrentArtist.Text = string.Empty;
         CoverImage.Source = null;
         LoadLyrics(string.Empty);
+        UpdateNextTrack();
+        ScheduleQueueSave();
     }
 
     private void OnDeviceLost() =>
@@ -1283,10 +1440,22 @@ public sealed partial class MainWindow : Window
                 }
             }
 
-            if (files.Count > 0)
+            if (files.Count > 0 && _player is not null)
             {
                 files.Sort(StringComparer.OrdinalIgnoreCase);
-                _player?.PlayQueue(files, 0);
+                if (_player.HasQueue)
+                {
+                    _player.AppendQueue(files);
+                    _queuePaths.AddRange(files);
+                    UpdateNextTrack();
+                    ScheduleQueueSave();
+                    StatusText.Text = _localization.T("status_queued", files.Count);
+                }
+                else
+                {
+                    _player.PlayQueue(files, 0);
+                    SetQueueState(files, 0);
+                }
             }
             foreach (var folder in folders)
             {
@@ -1315,6 +1484,7 @@ public sealed partial class MainWindow : Window
     {
         _settings.Current.Volume = (int)VolumeSlider.Value;
         _settings.Current.RepeatMode = Math.Clamp(ModeCombo.SelectedIndex, 0, 3);
+        ScheduleQueueSave();
 
         if (AppWindow.Presenter is OverlappedPresenter presenter &&
             presenter.State != OverlappedPresenterState.Maximized)

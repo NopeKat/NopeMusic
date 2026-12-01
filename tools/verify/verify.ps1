@@ -7,11 +7,16 @@ the UIA smoke test. Keeps the repository free of CI by design.
 .PARAMETER IncludeBench
 Also runs the 10k scan benchmark (slower).
 
+.PARAMETER IncludePerf
+Also runs the Windows performance baseline (cold start, idle memory,
+playback cpu). Needs an interactive desktop like the UIA smoke test.
+
 .PARAMETER SkipSmoke
 Skips the UIA smoke test (use in non-interactive sessions).
 #>
 param(
   [switch]$IncludeBench,
+  [switch]$IncludePerf,
   [switch]$SkipSmoke
 )
 
@@ -76,6 +81,12 @@ if (-not $SkipSmoke) {
 if ($IncludeBench) {
   Invoke-Step "scan benchmark" {
     & pwsh -NoProfile -File (Join-Path $RepoRoot "tools\bench\scan-bench.ps1")
+  }
+}
+
+if ($IncludePerf) {
+  Invoke-Step "performance baseline" {
+    & pwsh -NoProfile -File (Join-Path $RepoRoot "tools\perf\perf-bench.ps1")
   }
 }
 

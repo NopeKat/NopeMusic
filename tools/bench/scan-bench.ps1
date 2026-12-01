@@ -47,30 +47,8 @@ New-Item -ItemType Directory -Path $MusicDir -Force | Out-Null
 $existing = @(Get-ChildItem -LiteralPath $MusicDir -Filter "track*.wav" -File -ErrorAction SilentlyContinue)
 if ($existing.Count -lt $Count) {
   Write-Host "Generating $Count silent WAV fixtures in $MusicDir"
-
-  $sampleRate = 8000
-  $frames = 800
-  $dataSize = $frames * 2
-  $bytes = New-Object byte[] (44 + $dataSize)
-
-  [System.Text.Encoding]::ASCII.GetBytes("RIFF").CopyTo($bytes, 0)
-  [BitConverter]::GetBytes([int](36 + $dataSize)).CopyTo($bytes, 4)
-  [System.Text.Encoding]::ASCII.GetBytes("WAVE").CopyTo($bytes, 8)
-  [System.Text.Encoding]::ASCII.GetBytes("fmt ").CopyTo($bytes, 12)
-  [BitConverter]::GetBytes([int]16).CopyTo($bytes, 16)
-  [BitConverter]::GetBytes([int16]1).CopyTo($bytes, 20)
-  [BitConverter]::GetBytes([int16]1).CopyTo($bytes, 22)
-  [BitConverter]::GetBytes([int]$sampleRate).CopyTo($bytes, 24)
-  [BitConverter]::GetBytes([int]($sampleRate * 2)).CopyTo($bytes, 28)
-  [BitConverter]::GetBytes([int16]2).CopyTo($bytes, 32)
-  [BitConverter]::GetBytes([int16]16).CopyTo($bytes, 34)
-  [System.Text.Encoding]::ASCII.GetBytes("data").CopyTo($bytes, 36)
-  [BitConverter]::GetBytes([int]$dataSize).CopyTo($bytes, 40)
-
-  for ($i = 0; $i -lt $Count; $i++) {
-    $name = "track{0:D5}.wav" -f $i
-    [System.IO.File]::WriteAllBytes((Join-Path $MusicDir $name), $bytes)
-  }
+  . (Join-Path $PSScriptRoot "wav-fixtures.ps1")
+  New-SilentWavLibrary -Directory $MusicDir -Count $Count | Out-Null
 }
 
 foreach ($suffix in @("", "-wal", "-shm")) {

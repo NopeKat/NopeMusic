@@ -84,7 +84,13 @@ public sealed partial class MainWindow : Window
         _library = app.Library;
         _player = app.Player;
         Title = "NopeMusic";
-        ConfigureTitleBar();
+        // The TitleBar control draws the caption, but the window itself still
+        // has to give up its own title bar; without this the control is pushed
+        // below a second, system-drawn caption.
+        ExtendsContentIntoTitleBar = true;
+        // Move before the window is shown so a geometry saved on another
+        // display never flashes on the primary first.
+        ApplySavedGeometry();
         RootGrid.SizeChanged += (_, args) =>
             ApplyWidthTier(args.NewSize.Width);
 
@@ -329,20 +335,6 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    // The shell draws its own title bar so the toolbar controls can sit next to
-    // the caption buttons; the window itself stays opaque, no backdrop effect.
-    private void ConfigureTitleBar()
-    {
-        ExtendsContentIntoTitleBar = true;
-        SetTitleBar(TitleBar);
-
-        var titleBar = AppWindow.TitleBar;
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-        TitleBar.Padding = new Thickness(
-            16, 0, Math.Max(16, titleBar.RightInset + 8), 0);
-    }
-
     private static TextBlock TabHeader(string text) => new()
     {
         Text = text,
@@ -407,7 +399,8 @@ public sealed partial class MainWindow : Window
         var previousSuppress = _suppressUi;
         _suppressUi = true;
 
-        AppTitle.Text = "NopeMusic";
+        // The caption is drawn by the strip over the TitleBar control, and it
+        // never changes, so nothing to re-apply here.
         ScanButtonText.Text = _localization.T("scan");
         SearchBox.PlaceholderText = _localization.T("search_placeholder");
         // Pivot renders a bare string with its own oversized header style; a
@@ -710,22 +703,55 @@ public sealed partial class MainWindow : Window
         RefreshVisibleTracks();
     }
 
-    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
+    private void ApplySavedGeometry(bool force = false)
     {
-        Activated -= OnFirstActivated;
-        if (_geometryApplied || !_settings.Current.Window.Valid)
+        var saved = _settings.Current.Window;
+        if (!saved.Valid)
+        {
+            return;
+        }
+        if (_geometryApplied && !force)
         {
             return;
         }
         _geometryApplied = true;
 
-        var display = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary);
+        // The saved rectangle is in physical pixels and so is this window handle;
+        // only the display lookup below is in DIPs, so values are converted there
+        // and back, never handed over half converted.
+        var hwnd = Microsoft.UI.Win32Interop.GetWindowFromWindowId(AppWindow.Id);
+        var scale = WindowInterop.GetDpiForWindow(hwnd) / 96.0;
+
+        // The saved point picks the display. Asking for the window's current
+        // display instead would clamp a position saved on another monitor back
+        // onto whichever display the window happened to be created on. A fresh
+        // DIP point is handed over so the lookup is not skewed by the scaling.
+        var display = DisplayArea.GetFromPoint(
+            new PointInt32((int)(saved.X / scale), (int)(saved.Y / scale)),
+            DisplayAreaFallback.Nearest);
+
         var work = display.WorkArea;
-        var width = Math.Clamp(_settings.Current.Window.Width, 600, work.Width);
-        var height = Math.Clamp(_settings.Current.Window.Height, 400, work.Height);
-        var x = Math.Clamp(_settings.Current.Window.X, work.X, work.X + work.Width - width);
-        var y = Math.Clamp(_settings.Current.Window.Y, work.Y, work.Y + work.Height - height);
-        AppWindow.MoveAndResize(new RectInt32(x, y, width, height));
+        var left = (int)Math.Round(work.X * scale);
+        var top = (int)Math.Round(work.Y * scale);
+        var workWidth = (int)Math.Round(work.Width * scale);
+        var workHeight = (int)Math.Round(work.Height * scale);
+        var width = Math.Clamp(saved.Width, 600, workWidth);
+        var height = Math.Clamp(saved.Height, 400, workHeight);
+        var x = Math.Clamp(saved.X, left, left + workWidth - width);
+        var y = Math.Clamp(saved.Y, top, top + workHeight - height);
+        WindowInterop.SetWindowPos(
+            hwnd, IntPtr.Zero, x, y, width, height,
+            WindowInterop.NoZOrder | WindowInterop.NoActivate);
+    }
+
+    private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
+    {
+        Activated -= OnFirstActivated;
+        // Normally already applied before the window is shown; the shell settles
+        // its own geometry right around activation, so re-apply once the
+        // activation pass is done. Same display either way, no visible move.
+        DispatcherQueue.TryEnqueue(
+            DispatcherQueuePriority.Low, () => ApplySavedGeometry(force: true));
     }
 
     private async void OnScanClicked(object sender, RoutedEventArgs e)

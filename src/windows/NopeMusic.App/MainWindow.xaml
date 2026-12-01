@@ -30,21 +30,37 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Title bar: extends into the caption area so the toolbar can use it. -->
-        <Grid x:Name="TitleBar"
-              Grid.Row="0"
-              Height="40"
-              Padding="16,0"
-              ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <FontIcon Glyph="&#xE8D6;" FontSize="14" />
-            <TextBlock x:Name="AppTitle"
-                       Grid.Column="1"
-                       Style="{StaticResource CaptionTextBlockStyle}"
-                       VerticalAlignment="Center" />
+        <!-- Title bar: the framework TitleBar owns the caption area and the
+             caption buttons. The strip drawn over it restores the exact 40 px
+             caption the window had before, so the icon, the gap and the label
+             land on the same pixels as the hand-drawn version. -->
+        <Grid Grid.Row="0" Height="40">
+            <TitleBar x:Name="TitleBar"
+                      Height="32"
+                      VerticalAlignment="Center"
+                      Background="Transparent"
+                      IsPaneToggleButtonVisible="False"
+                      IsBackButtonVisible="False"
+                      IsTabStop="False"
+                      AutomationProperties.AutomationId="TitleBar">
+                <TitleBar.Resources>
+                    <!-- No fading when the window loses focus, so the caption
+                         stays readable exactly like the hand-drawn one. -->
+                    <x:Double x:Key="TitleBarDeactivatedOpacity">1</x:Double>
+                    <StaticResource x:Key="TitleBarDeactivatedForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                </TitleBar.Resources>
+            </TitleBar>
+            <StackPanel Orientation="Horizontal"
+                        Margin="16,0,0,0"
+                        Spacing="8"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                <FontIcon Glyph="&#xE8D6;" FontSize="14" />
+                <TextBlock x:Name="AppTitle"
+                           Text="NopeMusic"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
         </Grid>
 
         <!-- Toolbar -->

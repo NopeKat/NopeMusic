@@ -44,6 +44,8 @@ class PlayerEngine {
 
   nopemusic_status SetSource(const char* path_utf8);
   nopemusic_status SetQueue(const char* const* paths, std::size_t count);
+  nopemusic_status AppendToQueue(const char* const* paths, std::size_t count);
+  nopemusic_status InsertNext(const char* const* paths, std::size_t count);
   nopemusic_status ClearQueue();
 
   nopemusic_status Play();

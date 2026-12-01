@@ -251,6 +251,27 @@ NOPE_TEST(plays_queue_as_one_continuous_stream) {
   NOPE_CHECK(actual == expected);
 }
 
+NOPE_TEST(append_and_insert_extend_queue_while_playing) {
+  const std::string first = Fixture("sine_1s.flac");
+  const std::string second = Fixture("sine_1s.wav");
+  const std::string third = Fixture("sine_1s.mp3");
+  const char* initial[] = {first.c_str()};
+  const char* appended[] = {second.c_str()};
+  const char* inserted[] = {third.c_str()};
+
+  Harness harness;
+  NOPE_CHECK_EQ(harness.engine.SetQueue(initial, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.Play(), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.AppendToQueue(appended, 1), NOPEMUSIC_OK);
+  NOPE_CHECK_EQ(harness.engine.InsertNext(inserted, 1), NOPEMUSIC_OK);
+  NOPE_CHECK(WaitFinished(harness.engine));
+  harness.engine.Stop();
+
+  const std::vector<int> events = harness.events();
+  const auto tracks = std::count(events.begin(), events.end(), 0);
+  NOPE_CHECK_EQ(tracks, 3);
+}
+
 NOPE_TEST(resamples_mixed_rates_without_stopping) {
   const std::string first = Fixture("sine_1s.flac");
   const std::string second = Fixture("sine_1s_48k.wav");

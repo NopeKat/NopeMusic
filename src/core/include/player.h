@@ -54,6 +54,14 @@ nopemusic_status nopemusic_player_set_source(nopemusic_player* player,
 nopemusic_status nopemusic_player_set_queue(nopemusic_player* player,
                                               const char* const* paths,
                                               size_t count);
+// Appends without interrupting playback.
+nopemusic_status nopemusic_player_append_queue(nopemusic_player* player,
+                                                const char* const* paths,
+                                                size_t count);
+// Inserts the paths immediately after the current track.
+nopemusic_status nopemusic_player_insert_next(nopemusic_player* player,
+                                               const char* const* paths,
+                                               size_t count);
 nopemusic_status nopemusic_player_clear_queue(nopemusic_player* player);
 
 // Skips to the next queued track; valid while playing or paused.

@@ -95,6 +95,22 @@ extern "C" nopemusic_status nopemusic_player_set_queue(
   return player->engine.SetQueue(paths, count);
 }
 
+extern "C" nopemusic_status nopemusic_player_append_queue(
+    nopemusic_player* player, const char* const* paths, size_t count) {
+  if (player == nullptr || paths == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return player->engine.AppendToQueue(paths, count);
+}
+
+extern "C" nopemusic_status nopemusic_player_insert_next(
+    nopemusic_player* player, const char* const* paths, size_t count) {
+  if (player == nullptr || paths == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return player->engine.InsertNext(paths, count);
+}
+
 extern "C" nopemusic_status nopemusic_player_clear_queue(
     nopemusic_player* player) {
   if (player == nullptr) {

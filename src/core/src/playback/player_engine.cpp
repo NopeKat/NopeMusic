@@ -128,6 +128,7 @@ struct PlayerEngine::Impl {
   mutable std::mutex mutex;
   mutable std::mutex output_mutex;
   mutable std::mutex order_mutex;
+  mutable std::mutex queue_mutex;
   std::mutex seek_mutex;
 
   std::vector<std::string> queue;
@@ -513,14 +514,17 @@ struct PlayerEngine::Impl {
 
       if (!decoder.is_open()) {
         const int index = current_source.load();
-        if (index < 0 || index >= static_cast<int>(queue.size())) {
-          break;
+        std::string path;
+        {
+          std::lock_guard<std::mutex> queue_lock(queue_mutex);
+          if (index < 0 || index >= static_cast<int>(queue.size())) {
+            break;
+          }
+          path = queue[static_cast<std::size_t>(index)];
         }
         AudioInfo info;
-        if (decoder.Open(queue[static_cast<std::size_t>(index)].c_str(),
-                         &info) != NOPEMUSIC_OK) {
-          events.Emit(static_cast<int>(PlayerEvent::kError),
-                      queue[static_cast<std::size_t>(index)]);
+        if (decoder.Open(path.c_str(), &info) != NOPEMUSIC_OK) {
+          events.Emit(static_cast<int>(PlayerEvent::kError), path);
           decoder.Close();
           if (!StepForward(false)) {
             break;
@@ -551,16 +555,22 @@ struct PlayerEngine::Impl {
           base_frames.store(output ? output->frames_played() : 0);
           device_rate.store(device.sample_rate);
         }
-        events.Emit(static_cast<int>(PlayerEvent::kTrackChanged),
-                    queue[static_cast<std::size_t>(index)]);
+        events.Emit(static_cast<int>(PlayerEvent::kTrackChanged), path);
       }
 
       std::size_t frames = 0;
       const nopemusic_status status =
           decoder.Read(source_chunk.data(), kDecodeChunkFrames, &frames);
       if (status != NOPEMUSIC_OK) {
-        events.Emit(static_cast<int>(PlayerEvent::kError),
-                    queue[static_cast<std::size_t>(current_source.load())]);
+        std::string failed_path;
+        {
+          const int index = current_source.load();
+          std::lock_guard<std::mutex> queue_lock(queue_mutex);
+          if (index >= 0 && index < static_cast<int>(queue.size())) {
+            failed_path = queue[static_cast<std::size_t>(index)];
+          }
+        }
+        events.Emit(static_cast<int>(PlayerEvent::kError), failed_path);
         decoder.Close();
         if (!StepForward(false)) {
           break;
@@ -665,7 +675,10 @@ PlayerEngine::~PlayerEngine() {
   }
 }
 
-bool PlayerEngine::has_source() const { return !impl_->queue.empty(); }
+bool PlayerEngine::has_source() const {
+  std::lock_guard<std::mutex> lock(impl_->queue_mutex);
+  return !impl_->queue.empty();
+}
 
 nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
                                          std::size_t count) {
@@ -678,6 +691,7 @@ nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
     return NOPEMUSIC_ERROR_INVALID_STATE;
   }
 #ifdef NOPEMUSIC_WITH_FFMPEG
+  std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
   impl_->queue.clear();
   impl_->queue.reserve(count);
   for (std::size_t i = 0; i < count; ++i) {
@@ -705,6 +719,73 @@ nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
 #endif
 }
 
+nopemusic_status PlayerEngine::AppendToQueue(const char* const* paths,
+                                              std::size_t count) {
+  if (paths == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+
+  std::vector<int> added;
+  added.reserve(count);
+  {
+    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
+    for (std::size_t i = 0; i < count; ++i) {
+      if (paths[i] == nullptr) {
+        return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+      }
+      impl_->queue.emplace_back(paths[i]);
+      added.push_back(static_cast<int>(impl_->queue.size()) - 1);
+    }
+  }
+
+  std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
+  if (impl_->order.empty()) {
+    impl_->order = added;
+    impl_->cursor = 0;
+    impl_->history.clear();
+    impl_->current_source.store(added.front());
+  } else {
+    impl_->order.insert(impl_->order.end(), added.begin(), added.end());
+  }
+  return NOPEMUSIC_OK;
+}
+
+nopemusic_status PlayerEngine::InsertNext(const char* const* paths,
+                                           std::size_t count) {
+  if (paths == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+
+  std::vector<int> added;
+  added.reserve(count);
+  {
+    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
+    for (std::size_t i = 0; i < count; ++i) {
+      if (paths[i] == nullptr) {
+        return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+      }
+      impl_->queue.emplace_back(paths[i]);
+      added.push_back(static_cast<int>(impl_->queue.size()) - 1);
+    }
+  }
+
+  std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
+  if (impl_->order.empty()) {
+    impl_->order = added;
+    impl_->cursor = 0;
+    impl_->history.clear();
+    impl_->current_source.store(added.front());
+  } else {
+    if (impl_->cursor >= impl_->order.size()) {
+      impl_->cursor = impl_->order.size() - 1;
+    }
+    impl_->order.insert(impl_->order.begin() +
+                            static_cast<std::ptrdiff_t>(impl_->cursor + 1),
+                        added.begin(), added.end());
+  }
+  return NOPEMUSIC_OK;
+}
+
 nopemusic_status PlayerEngine::SetSource(const char* path_utf8) {
   if (path_utf8 == nullptr) {
     return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
@@ -718,7 +799,10 @@ nopemusic_status PlayerEngine::ClearQueue() {
   if (impl_->producer_running.load()) {
     return NOPEMUSIC_ERROR_INVALID_STATE;
   }
-  impl_->queue.clear();
+  {
+    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
+    impl_->queue.clear();
+  }
   {
     std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
     impl_->order.clear();
@@ -756,25 +840,29 @@ nopemusic_status PlayerEngine::Play() {
     return NOPEMUSIC_OK;
   }
 
-  if (impl_->queue.empty()) {
+  std::vector<std::string> queue_snapshot;
+  {
+    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
+    queue_snapshot = impl_->queue;
+    if (impl_->finished.load()) {
+      impl_->finished.store(false);
+      impl_->ClearSeek();
+      impl_->BuildOrder(0);
+      impl_->base_ms.store(0);
+      impl_->duration_ms.store(0);
+    }
+  }
+  if (queue_snapshot.empty()) {
     return NOPEMUSIC_ERROR_INVALID_STATE;
   }
   if (impl_->producer.joinable()) {
     impl_->producer.join();
   }
 
-  if (impl_->finished.load()) {
-    impl_->finished.store(false);
-    impl_->ClearSeek();
-    impl_->BuildOrder(0);
-    impl_->base_ms.store(0);
-    impl_->duration_ms.store(0);
-  }
-
 #ifdef NOPEMUSIC_WITH_FFMPEG
   if (!impl_->output_ready) {
     OutputFormat hint{44100, 2};
-    for (const std::string& path : impl_->queue) {
+    for (const std::string& path : queue_snapshot) {
       AudioDecoder probe;
       AudioInfo info;
       if (probe.Open(path.c_str(), &info) == NOPEMUSIC_OK) {

@@ -59,6 +59,8 @@ public sealed partial class MainWindow : Window
     private bool _ready;
     private bool _prepared;
     private bool _geometryApplied;
+    // Guards overlapping reloads: only the newest one may apply its results.
+    private int _loadGeneration;
 
     public MainWindow(App app)
     {
@@ -272,25 +274,45 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        var generation = ++_loadGeneration;
         StatusText.Text = _localization.T("status_loading");
         var library = _library;
-        var data = await Task.Run(() => (
-            Tracks: library.LoadAll(),
-            Albums: library.LoadAlbums(),
-            Artists: library.LoadArtists()));
 
-        _allTracks = data.Tracks;
-        _allAlbums = data.Albums;
-        _allArtists = data.Artists;
+        // Tracks first: the list is what makes the shell usable, so filling it
+        // must not wait for the album and artist aggregates.
+        var tracks = await Task.Run(library.LoadAll);
+        if (generation != _loadGeneration)
+        {
+            return;
+        }
+
+        _allTracks = tracks;
         if (_currentTrack is not null)
         {
             _currentTrack = FindTrack(_currentTrack.Path);
         }
-        RebuildCollectionViews();
+        RefreshVisibleTracks();
         CountText.Text = _localization.T("track_count", _allTracks.Count);
+
+        // Albums and artists only feed their own views. Loading them after the
+        // list is on screen keeps a large library off the first usable frame.
+        var aggregates = await Task.Run(() => (
+            Albums: library.LoadAlbums(),
+            Artists: library.LoadArtists()));
+        if (generation != _loadGeneration)
+        {
+            return;
+        }
+
+        _allAlbums = aggregates.Albums;
+        _allArtists = aggregates.Artists;
+        RebuildAggregateViews();
+        _app.Log?.Info(
+            $"shell: views loaded tracks={_allTracks.Count} " +
+            $"albums={_allAlbums.Count} artists={_allArtists.Count}");
     }
 
-    private void RebuildCollectionViews()
+    private void RebuildAggregateViews()
     {
         _albums.Clear();
         foreach (var album in _allAlbums)
@@ -302,6 +324,11 @@ public sealed partial class MainWindow : Window
         {
             _artists.Add(artist);
         }
+    }
+
+    private void RebuildCollectionViews()
+    {
+        RebuildAggregateViews();
         RefreshVisibleTracks();
     }
 

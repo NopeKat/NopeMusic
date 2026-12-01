@@ -76,6 +76,8 @@ public sealed partial class MainWindow : Window
         _player = app.Player;
         Title = "NopeMusic";
         ConfigureTitleBar();
+        RootGrid.SizeChanged += (_, args) =>
+            ApplyWidthTier(args.NewSize.Width);
 
         TrackList.ItemsSource = _visibleTracks;
         AlbumGrid.ItemsSource = _albums;
@@ -232,6 +234,28 @@ public sealed partial class MainWindow : Window
 
     private void SetName(DependencyObject element, string key) =>
         AutomationProperties.SetName(element, _localization.T(key));
+
+    // Three width tiers instead of visual states: the shell root is a Grid, not
+    // a Control, and AdaptiveTrigger did not fire on it, so the layout responds
+    // to the measured width directly. Both thresholds are in effective pixels.
+    private const double WideWidth = 1000;
+    private const double MediumWidth = 720;
+
+    private void ApplyWidthTier(double width)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+        var wide = width >= WideWidth;
+        var narrow = width < MediumWidth;
+
+        ModeCombo.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        VolumeSlider.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        ScanButtonText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        CountText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        PlayerCover.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void UpdateMuteButton()
     {

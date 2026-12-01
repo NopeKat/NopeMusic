@@ -235,15 +235,8 @@ if (-not (Test-Path -LiteralPath $runner)) {
 
 $backup = Join-Path ([System.IO.Path]::GetTempPath()) `
   ("nope-perf-" + [Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $backup -Force | Out-Null
 $hadRoaming = Test-Path -LiteralPath $roaming
 $hadLocal = Test-Path -LiteralPath $local
-if ($hadRoaming) {
-  Move-Item -LiteralPath $roaming -Destination (Join-Path $backup "roaming")
-}
-if ($hadLocal) {
-  Move-Item -LiteralPath $local -Destination (Join-Path $backup "local")
-}
 
 function Stop-Shell {
   Get-Process "NopeMusic.App" -ErrorAction SilentlyContinue |
@@ -333,6 +326,17 @@ $play = $null
 $failures = New-Object System.Collections.Generic.List[string]
 
 try {
+  # The profile swap happens inside the try so that a half finished move still
+  # reaches the restore in the finally block instead of stranding the profile.
+  Stop-Shell
+  New-Item -ItemType Directory -Path $backup -Force | Out-Null
+  if ($hadRoaming) {
+    Move-Item -LiteralPath $roaming -Destination (Join-Path $backup "roaming")
+  }
+  if ($hadLocal) {
+    Move-Item -LiteralPath $local -Destination (Join-Path $backup "local")
+  }
+
   Write-Host ""
   Write-Host "== cold start and idle =="
   Reset-AppData
@@ -408,15 +412,25 @@ finally {
       Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
     }
   }
-  if ($hadRoaming) {
+  # Only drop the backup once both halves are back in place; deleting it after
+  # a failed restore would lose the real profile.
+  $restored = $true
+  if ($hadRoaming -and (Test-Path -LiteralPath (Join-Path $backup "roaming"))) {
     Move-Item -LiteralPath (Join-Path $backup "roaming") -Destination $roaming `
       -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $roaming)) { $restored = $false }
   }
-  if ($hadLocal) {
+  if ($hadLocal -and (Test-Path -LiteralPath (Join-Path $backup "local"))) {
     Move-Item -LiteralPath (Join-Path $backup "local") -Destination $local `
       -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $local)) { $restored = $false }
   }
-  Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+  if ($restored) {
+    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  else {
+    Write-Warning "profile restore failed; backup kept at $backup"
+  }
   if (-not $Keep) {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
   }

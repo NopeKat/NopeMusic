@@ -42,14 +42,23 @@ if (-not (Test-Path -LiteralPath $track)) {
 $roaming = Join-Path $env:APPDATA "NopeMusic"
 $local = Join-Path $env:LOCALAPPDATA "NopeMusic"
 $backup = Join-Path ([System.IO.Path]::GetTempPath()) ("nope-uia-" + [Guid]::NewGuid().ToString("N"))
-New-Item -ItemType Directory -Path $backup -Force | Out-Null
 $hadRoaming = Test-Path -LiteralPath $roaming
 $hadLocal = Test-Path -LiteralPath $local
-if ($hadRoaming) { Move-Item -LiteralPath $roaming -Destination (Join-Path $backup "roaming") }
-if ($hadLocal) { Move-Item -LiteralPath $local -Destination (Join-Path $backup "local") }
+
+# A running instance keeps the profile directory open, which makes the move
+# below fail half way. Clear it first instead of tripping over it later.
+Get-Process "NopeMusic.App" -ErrorAction SilentlyContinue |
+  Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep -Milliseconds 500
 
 $exitCode = 1
 try {
+  # The profile swap lives inside the try so that a failure to move the real
+  # profile still reaches the restore in the finally block.
+  New-Item -ItemType Directory -Path $backup -Force | Out-Null
+  if ($hadRoaming) { Move-Item -LiteralPath $roaming -Destination (Join-Path $backup "roaming") }
+  if ($hadLocal) { Move-Item -LiteralPath $local -Destination (Join-Path $backup "local") }
+
   New-Item -ItemType Directory -Path $roaming -Force | Out-Null
   $settings = [ordered]@{
     version      = 1
@@ -82,19 +91,37 @@ try {
 finally {
   Get-Process "NopeMusic.App" -ErrorAction SilentlyContinue |
     Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Milliseconds 400
   if (Test-Path -LiteralPath $roaming) {
     Remove-Item -LiteralPath $roaming -Recurse -Force -ErrorAction SilentlyContinue
   }
   if (Test-Path -LiteralPath $local) {
     Remove-Item -LiteralPath $local -Recurse -Force -ErrorAction SilentlyContinue
   }
-  if ($hadRoaming) {
-    Move-Item -LiteralPath (Join-Path $backup "roaming") -Destination $roaming -ErrorAction SilentlyContinue
+
+  # Restoring has to succeed before the backup is dropped: deleting the backup
+  # after a failed restore would lose the real profile, not just leave a
+  # seeded one behind.
+  $restored = $true
+  if ($hadRoaming -and (Test-Path -LiteralPath (Join-Path $backup "roaming"))) {
+    Move-Item -LiteralPath (Join-Path $backup "roaming") -Destination $roaming `
+      -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $roaming)) { $restored = $false }
   }
-  if ($hadLocal) {
-    Move-Item -LiteralPath (Join-Path $backup "local") -Destination $local -ErrorAction SilentlyContinue
+  if ($hadLocal -and (Test-Path -LiteralPath (Join-Path $backup "local"))) {
+    Move-Item -LiteralPath (Join-Path $backup "local") -Destination $local `
+      -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $local)) { $restored = $false }
   }
-  Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+
+  if ($restored) {
+    Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue
+  }
+  else {
+    Write-Warning "profile restore failed; backup kept at $backup"
+    $exitCode = 1
+  }
+
   if (-not $KeepFixtures) {
     Remove-Item -LiteralPath $fixtures -Recurse -Force -ErrorAction SilentlyContinue
   }

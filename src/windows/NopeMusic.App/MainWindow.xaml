@@ -301,6 +301,28 @@
                     </ListView.ItemTemplate>
                 </ListView>
             </PivotItem>
+
+            <PivotItem x:Name="LyricsPage">
+                <Grid>
+                    <ListView x:Name="LyricsList"
+                              SelectionMode="Single"
+                              Padding="0"
+                              AutomationProperties.AutomationId="LyricsList">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}"
+                                           TextWrapping="Wrap"
+                                           Padding="8,6"
+                                           Style="{StaticResource BodyTextBlockStyle}" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="LyricsEmptyText"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Grid>
+            </PivotItem>
         </Pivot>
 
         <!-- Player bar -->

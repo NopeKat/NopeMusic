@@ -37,6 +37,11 @@
                 <TextBlock x:Name="PositionText"
                            FontSize="12"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBlock x:Name="LyricText"
+                           FontSize="12"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           MaxLines="1" />
             </StackPanel>
         </Grid>
 

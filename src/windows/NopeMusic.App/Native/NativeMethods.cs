@@ -236,6 +236,11 @@ internal static unsafe partial class NativeMethods
         public fixed byte Name[256];
     }
 
+    [DllImport(LibraryName, EntryPoint = "nopemusic_track_lyrics")]
+    internal static extern int TrackLyrics(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        [Out] byte[] lyrics, uint capacity, out uint length);
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_cancel_scan")]
     internal static partial int LibraryCancelScan(IntPtr library);
 

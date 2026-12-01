@@ -54,6 +54,8 @@ public sealed partial class MainWindow : Window
     private string? _artistFilter;
     private string _searchText = string.Empty;
     private TrackItem? _currentTrack;
+    private LyricsDocument _lyrics = LyricsDocument.Empty;
+    private int _lyricIndex = -1;
     // Stays true until the constructor has finished wiring fields; XAML loads
     // Slider values before the constructor body runs.
     private bool _suppressUi = true;
@@ -299,6 +301,7 @@ public sealed partial class MainWindow : Window
         TracksPage.Header = TabHeader(_localization.T("tracks"));
         AlbumsPage.Header = TabHeader(_localization.T("albums"));
         ArtistsPage.Header = TabHeader(_localization.T("artists"));
+        LyricsPage.Header = TabHeader(_localization.T("lyrics"));
         ClearFilterText.Text = _localization.T("clear_filter");
         CancelScanText.Text = _localization.T("cancel_scan");
         PlaySelectedMenuItem.Text = _localization.T("play_selected");
@@ -814,6 +817,24 @@ public sealed partial class MainWindow : Window
         return selected;
     }
 
+    public void PlayExternalFile(string path)
+    {
+        if (_player is null || string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+        try
+        {
+            _app.Log?.Info("shell: play external file " + path);
+            _player.PlayQueue(new[] { path }, 0);
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _app.Log?.Error("shell: external play failed: " + exception.Message);
+        }
+    }
+
     private void PlayTracks(IReadOnlyList<TrackItem> tracks)
     {
         if (_player is null)
@@ -912,6 +933,7 @@ public sealed partial class MainWindow : Window
     private void OnTrackChanged(string path)
     {
         _currentTrack = FindTrack(path);
+        LoadLyrics(path);
         UpdatePlayingMarker(_currentTrack);
         if (_currentTrack is null)
         {
@@ -925,6 +947,43 @@ public sealed partial class MainWindow : Window
         CurrentArtist.Text = _currentTrack.DisplaySubtitle;
         CoverImage.Source = CoverImageCache.Get(_currentTrack.CoverFile);
         _app.Smtc?.UpdateTrack(_currentTrack);
+    }
+
+    private void LoadLyrics(string path)
+    {
+        _lyrics = LyricsService.Load(path);
+        _app.Log?.Info($"shell: lyrics lines={_lyrics.Lines.Count} synced={_lyrics.IsSynced}");
+        _lyricIndex = -1;
+        LyricsList.ItemsSource = _lyrics.Lines;
+        LyricsList.Visibility = _lyrics.HasLyrics
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        LyricsEmptyText.Text = _localization.T("lyrics_empty");
+        LyricsEmptyText.Visibility = _lyrics.HasLyrics
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        UpdateLyrics(0);
+    }
+
+    private void UpdateLyrics(long positionMs)
+    {
+        if (!_lyrics.IsSynced)
+        {
+            return;
+        }
+        var index = _lyrics.IndexAt(positionMs);
+        if (index == _lyricIndex)
+        {
+            return;
+        }
+        _lyricIndex = index;
+        if (index < 0)
+        {
+            LyricsList.SelectedIndex = -1;
+            return;
+        }
+        LyricsList.SelectedIndex = index;
+        LyricsList.ScrollIntoView(_lyrics.Lines[index]);
     }
 
     // Marks the playing row and brings it into view without touching the
@@ -962,6 +1021,7 @@ public sealed partial class MainWindow : Window
         CurrentTitle.Text = _localization.T("not_playing");
         CurrentArtist.Text = string.Empty;
         CoverImage.Source = null;
+        LoadLyrics(string.Empty);
     }
 
     private void OnDeviceLost() =>
@@ -1013,6 +1073,7 @@ public sealed partial class MainWindow : Window
         _suppressUi = previousSuppress;
         PositionText.Text = FormatTime(position);
         DurationText.Text = FormatTime(duration);
+        UpdateLyrics(position);
         _app.Smtc?.UpdateTimeline(position, duration);
     }
 

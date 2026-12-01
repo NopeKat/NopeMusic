@@ -18,6 +18,8 @@ public sealed partial class MiniPlayerWindow : Window
     private readonly PlayerService _player;
     private readonly DispatcherQueueTimer _timer;
     private TrackItem? _current;
+    private LyricsDocument _lyrics = LyricsDocument.Empty;
+    private int _lyricIndex = -1;
     private int _lastUiState = -1;
 
     public MiniPlayerWindow(App app)
@@ -44,6 +46,7 @@ public sealed partial class MiniPlayerWindow : Window
 
     private void OnTrackChanged(string path)
     {
+        LoadLyrics(path);
         UpdateTrack(_app.Main?.FindTrack(path));
     }
 
@@ -52,6 +55,33 @@ public sealed partial class MiniPlayerWindow : Window
         UpdateTrack(null);
         PlayPauseButton.Content = new FontIcon { Glyph = "\uE768" };
         PositionText.Text = string.Empty;
+        LyricText.Text = string.Empty;
+    }
+
+    private void LoadLyrics(string path)
+    {
+        _lyrics = LyricsService.Load(path);
+        _lyricIndex = -1;
+        LyricText.Text = _lyrics.HasLyrics
+            ? string.Empty
+            : LocalizationService.Instance.T("lyrics_empty");
+    }
+
+    private void UpdateLyrics(long positionMs)
+    {
+        if (!_lyrics.IsSynced)
+        {
+            return;
+        }
+        var index = _lyrics.IndexAt(positionMs);
+        if (index == _lyricIndex)
+        {
+            return;
+        }
+        _lyricIndex = index;
+        LyricText.Text = index >= 0
+            ? _lyrics.Lines[index].Text
+            : string.Empty;
     }
 
     private void UpdateTrack(TrackItem? track)
@@ -63,6 +93,7 @@ public sealed partial class MiniPlayerWindow : Window
             ArtistText.Text = string.Empty;
             CoverImage.Source = null;
             PositionText.Text = string.Empty;
+            LyricText.Text = string.Empty;
             return;
         }
 
@@ -95,6 +126,7 @@ public sealed partial class MiniPlayerWindow : Window
             return;
         }
         PositionText.Text = $"{Format(position)} / {Format(duration)}";
+        UpdateLyrics(position);
     }
 
     private static string Format(long milliseconds)

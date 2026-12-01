@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.IO.Pipes;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
@@ -69,11 +71,12 @@ public partial class App : Application
     {
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
+        var startupFile = FindStartupFile();
 
         _mutex = new Mutex(true, @"Local\NopeMusic.SingleInstance", out var created);
         if (!created)
         {
-            SignalExistingInstance();
+            SignalExistingInstance(startupFile);
             Exit();
             return;
         }
@@ -127,12 +130,33 @@ public partial class App : Application
         }
 
         _ = Main.StartupAsync();
+        if (!string.IsNullOrEmpty(startupFile))
+        {
+            Main.PlayExternalFile(startupFile);
+        }
     }
 
     public void SaveSessionState() => Main?.SaveRuntimeState();
 
-    private static void SignalExistingInstance()
+    private static string? FindStartupFile()
     {
+        var arguments = Environment.GetCommandLineArgs();
+        for (var index = 1; index < arguments.Length; ++index)
+        {
+            if (!string.IsNullOrWhiteSpace(arguments[index]) &&
+                File.Exists(arguments[index]))
+            {
+                return Path.GetFullPath(arguments[index]);
+            }
+        }
+        return null;
+    }
+
+    private static void SignalExistingInstance(string? path)
+    {
+        var payload = string.IsNullOrEmpty(path)
+            ? Array.Empty<byte>()
+            : Encoding.UTF8.GetBytes(path);
         for (var attempt = 0; attempt < 10; ++attempt)
         {
             try
@@ -141,6 +165,11 @@ public partial class App : Application
                     ".", ActivationPipe, PipeDirection.Out);
                 client.Connect(300);
                 client.WriteByte(1);
+                client.Write(BitConverter.GetBytes(payload.Length));
+                if (payload.Length > 0)
+                {
+                    client.Write(payload);
+                }
                 return;
             }
             catch
@@ -165,9 +194,24 @@ public partial class App : Application
                         ActivationPipe, PipeDirection.In, 1,
                         PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
                     await server.WaitForConnectionAsync(token);
-                    var buffer = new byte[1];
-                    await server.ReadExactlyAsync(buffer, token);
-                    _dispatcher?.TryEnqueue(ShowMainWindow);
+                    var header = new byte[5];
+                    await server.ReadExactlyAsync(header, token);
+                    var length = BitConverter.ToInt32(header, 1);
+                    string? path = null;
+                    if (length > 0 && length <= 32768)
+                    {
+                        var payload = new byte[length];
+                        await server.ReadExactlyAsync(payload, token);
+                        path = Encoding.UTF8.GetString(payload);
+                    }
+                    _dispatcher?.TryEnqueue(() =>
+                    {
+                        ShowMainWindow();
+                        if (!string.IsNullOrEmpty(path))
+                        {
+                            Main?.PlayExternalFile(path);
+                        }
+                    });
                 }
                 catch (OperationCanceledException)
                 {

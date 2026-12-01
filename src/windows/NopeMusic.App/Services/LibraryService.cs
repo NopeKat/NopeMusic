@@ -69,6 +69,22 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
         }
     }
 
+    public void UpdateTrackMetadata(ulong trackId, string title, string artist,
+                                    string album, int year)
+    {
+        _gate.Wait();
+        try
+        {
+            var status = NativeMethods.LibraryUpdateTrack(
+                _library, trackId, title, artist, album, year);
+            ThrowIfFailed(status, "更新曲目元数据");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public string RootDirectory { get; }
 
     public string CacheDirectory { get; }

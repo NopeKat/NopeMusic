@@ -268,6 +268,12 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_remove_track")]
     internal static partial int LibraryRemoveTrack(IntPtr library, ulong trackId);
 
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_update_track",
+        StringMarshalling = StringMarshalling.Utf8)]
+    internal static partial int LibraryUpdateTrack(IntPtr library, ulong trackId,
+                                                   string title, string artist,
+                                                   string album, int year);
+
     [LibraryImport(LibraryName,
         EntryPoint = "nopemusic_library_set_scan_progress_callback")]
     private static partial int LibrarySetScanProgressCallbackRaw(

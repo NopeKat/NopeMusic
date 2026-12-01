@@ -194,6 +194,8 @@
                                             Click="OnPlayNextClicked" />
                             <MenuFlyoutItem x:Name="AddToQueueMenuItem"
                                             Click="OnAddToQueueClicked" />
+                            <MenuFlyoutItem x:Name="LookupMetadataMenuItem"
+                                            Click="OnLookupMetadataClicked" />
                             <MenuFlyoutItem x:Name="RevealMenuItem"
                                             Click="OnRevealSelectedClicked" />
                             <MenuFlyoutItem x:Name="RemoveMenuItem"

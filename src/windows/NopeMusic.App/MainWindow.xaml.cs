@@ -319,6 +319,7 @@ public sealed partial class MainWindow : Window
         PlaySelectedMenuItem.Text = _localization.T("play_selected");
         PlayNextMenuItem.Text = _localization.T("play_next");
         AddToQueueMenuItem.Text = _localization.T("add_to_queue");
+        LookupMetadataMenuItem.Text = _localization.T("lookup_metadata");
         RevealMenuItem.Text = _localization.T("reveal_in_explorer");
         RemoveMenuItem.Text = _localization.T("remove_from_library");
         ThemeLabel.Text = _localization.T("theme");
@@ -921,6 +922,110 @@ public sealed partial class MainWindow : Window
 
     private void OnAddToQueueClicked(object sender, RoutedEventArgs e) =>
         EnqueueSelected(playNext: false);
+
+    private async void OnLookupMetadataClicked(object sender, RoutedEventArgs e)
+    {
+        if (_library is null)
+        {
+            return;
+        }
+        var track = SelectedTracks().FirstOrDefault();
+        if (track is null)
+        {
+            return;
+        }
+
+        try
+        {
+            StatusText.Text = _localization.T("lookup_metadata");
+            var candidates = await MetadataLookupService.SearchAsync(track);
+            if (candidates.Count == 0)
+            {
+                StatusText.Text = _localization.T("metadata_no_match");
+                return;
+            }
+            var best = candidates
+                .OrderByDescending(candidate => candidate.Score)
+                .First();
+            var panel = new StackPanel { Spacing = 6 };
+            panel.Children.Add(new TextBlock
+            {
+                Text = best.Title,
+                Style = (Style)Application.Current.Resources[
+                    "BodyStrongTextBlockStyle"],
+                TextWrapping = TextWrapping.Wrap
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = string.Join(" · ", new[]
+                {
+                    best.Artist,
+                    best.Album,
+                    best.Year > 0 ? best.Year.ToString() : string.Empty
+                }.Where(value => !string.IsNullOrWhiteSpace(value))),
+                TextWrapping = TextWrapping.Wrap
+            });
+            panel.Children.Add(new TextBlock
+            {
+                Text = _localization.T("metadata_source"),
+                Style = (Style)Application.Current.Resources[
+                    "CaptionTextBlockStyle"]
+            });
+
+            var dialog = new ContentDialog
+            {
+                XamlRoot = RootGrid.XamlRoot,
+                Title = _localization.T("metadata_lookup_title"),
+                Content = panel,
+                PrimaryButtonText = _localization.T("metadata_apply"),
+                CloseButtonText = _localization.T("metadata_cancel"),
+                DefaultButton = ContentDialogButton.Primary
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            _library.UpdateTrackMetadata(track.Id, best.Title, best.Artist,
+                                         best.Album, best.Year);
+            ReplaceTrackMetadata(track, best);
+            RefreshVisibleTracks();
+            await LoadViewsAsync();
+            StatusText.Text = _localization.T("metadata_applied", best.Title);
+        }
+        catch (Exception exception)
+        {
+            StatusText.Text = _localization.T("metadata_lookup_failed",
+                                              exception.Message);
+            _app.Log?.Error("shell: metadata lookup failed: " + exception.Message);
+        }
+    }
+
+    private void ReplaceTrackMetadata(TrackItem track, MetadataCandidate candidate)
+    {
+        var index = _allTracks.IndexOf(track);
+        if (index < 0)
+        {
+            return;
+        }
+        var updated = new TrackItem
+        {
+            Id = track.Id,
+            Title = candidate.Title,
+            Artist = candidate.Artist,
+            Album = candidate.Album,
+            Path = track.Path,
+            CoverFile = track.CoverFile,
+            DurationMs = track.DurationMs
+        };
+        _allTracks[index] = updated;
+        if (ReferenceEquals(_currentTrack, track))
+        {
+            _currentTrack = updated;
+            CurrentTitle.Text = updated.DisplayTitle;
+            CurrentArtist.Text = updated.DisplaySubtitle;
+        }
+    }
 
     private void EnqueueSelected(bool playNext)
     {

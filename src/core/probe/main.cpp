@@ -4,6 +4,7 @@
 #include <cstring>
 #include <string>
 #include <thread>
+#include <vector>
 
 #ifdef NOPEMUSIC_WITH_FFMPEG
 #include "audio/audio_decoder.h"
@@ -26,6 +27,7 @@ void print_usage() {
 #ifdef NOPEMUSIC_WITH_FFMPEG
   std::printf("  --info <file>    print codec, sample rate, channels, duration\n");
   std::printf("  --pcm <file>     print the SHA-256 of decoded float32 PCM\n");
+  std::printf("  --lyrics <file>  print embedded lyrics\n");
   std::printf("  --play <file>    play a file and report device and underruns\n");
 #endif
 }
@@ -73,6 +75,28 @@ int run_pcm(const char* path) {
   std::printf("sample_rate: %d\n", audio.sample_rate);
   std::printf("channels: %d\n", audio.channel_count);
   std::printf("samples: %zu\n", audio.samples.size());
+  return 0;
+}
+
+int run_lyrics(const char* path) {
+  uint32_t length = 0;
+  nopemusic_status status = nopemusic_track_lyrics(path, nullptr, 0, &length);
+  if (status != NOPEMUSIC_OK) {
+    std::fprintf(stderr, "lyrics: %s\n", nopemusic_status_message(status));
+    return 1;
+  }
+  if (length == 0) {
+    std::printf("lyrics: (empty)\n");
+    return 0;
+  }
+
+  std::vector<char> buffer(static_cast<std::size_t>(length) + 1, '\0');
+  status = nopemusic_track_lyrics(path, buffer.data(), length + 1, &length);
+  if (status != NOPEMUSIC_OK) {
+    std::fprintf(stderr, "lyrics: %s\n", nopemusic_status_message(status));
+    return 1;
+  }
+  std::printf("%s\n", buffer.data());
   return 0;
 }
 
@@ -199,6 +223,9 @@ int main(int argc, char** argv) {
   }
   if (std::strcmp(argv[1], "--pcm") == 0 && argc == 3) {
     return run_pcm(argv[2]);
+  }
+  if (std::strcmp(argv[1], "--lyrics") == 0 && argc == 3) {
+    return run_lyrics(argv[2]);
   }
   if (std::strcmp(argv[1], "--play") == 0 && argc == 3) {
     return run_play(argv[2]);

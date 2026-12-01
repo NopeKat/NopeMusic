@@ -111,6 +111,13 @@ nopemusic_status nopemusic_library_query_artists(
     nopemusic_artist_info* out_artists, uint32_t capacity,
     uint32_t* out_count);
 
+// Reads embedded lyrics for one file. The result is UTF-8 and NUL-terminated
+// when capacity is greater than zero. out_length receives the full byte length
+// so callers can detect truncation.
+nopemusic_status nopemusic_track_lyrics(const char* path_utf8,
+                                        char* out_lyrics, uint32_t capacity,
+                                        uint32_t* out_length);
+
 #ifdef __cplusplus
 }
 #endif

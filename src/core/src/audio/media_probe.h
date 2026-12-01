@@ -22,6 +22,7 @@ struct TrackMetadata {
   int track_no = 0;
   int disc_no = 0;
   int year = 0;
+  std::string lyrics;
   CoverArt cover;
 };
 

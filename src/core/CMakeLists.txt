@@ -47,6 +47,7 @@ set(NOPEMUSIC_CORE_SOURCES
   src/abi/player.cpp
   src/abi/status.cpp
   src/abi/library.cpp
+  src/abi/metadata.cpp
   src/playback/playback_state.cpp
   src/playback/player_engine.cpp
   src/audio/ring_buffer.cpp

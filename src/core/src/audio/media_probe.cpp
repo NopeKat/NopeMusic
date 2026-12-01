@@ -130,6 +130,13 @@ bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
     metadata.album = TagValue(tags, "album");
     metadata.track_no = LeadingInt(TagValue(tags, "track"));
     metadata.disc_no = LeadingInt(TagValue(tags, "disc"));
+    metadata.lyrics = TagValue(tags, "lyrics");
+    if (metadata.lyrics.empty()) {
+      metadata.lyrics = TagValue(tags, "unsyncedlyrics");
+    }
+    if (metadata.lyrics.empty()) {
+      metadata.lyrics = TagValue(stream->metadata, "lyrics");
+    }
 
     std::string date = TagValue(tags, "date");
     if (date.empty()) {

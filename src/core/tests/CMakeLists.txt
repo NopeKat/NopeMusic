@@ -23,6 +23,12 @@ target_include_directories(nopemusic_sample_convert_test
   PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
 add_test(NAME sample_convert COMMAND nopemusic_sample_convert_test)
 
+add_executable(nopemusic_equalizer_test equalizer_test.cpp)
+target_link_libraries(nopemusic_equalizer_test PRIVATE nopemusic_core)
+target_include_directories(nopemusic_equalizer_test
+  PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
+add_test(NAME equalizer COMMAND nopemusic_equalizer_test)
+
 add_executable(nopemusic_ring_buffer_test ring_buffer_test.cpp)
 target_link_libraries(nopemusic_ring_buffer_test PRIVATE nopemusic_core)
 target_include_directories(nopemusic_ring_buffer_test

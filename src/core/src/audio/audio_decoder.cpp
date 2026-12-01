@@ -1,6 +1,7 @@
 #include "audio_decoder.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <utility>
@@ -27,6 +28,28 @@ const char* AvErrorString(int error) {
     return "unknown ffmpeg error";
   }
   return buffer;
+}
+
+float ReplayGainDb(AVDictionary* metadata) {
+  if (metadata == nullptr) {
+    return 0.0f;
+  }
+  const AVDictionaryEntry* entry =
+      av_dict_get(metadata, "replaygain_track_gain", nullptr,
+                  AV_DICT_IGNORE_SUFFIX);
+  if (entry == nullptr) {
+    entry = av_dict_get(metadata, "replaygain_album_gain", nullptr,
+                        AV_DICT_IGNORE_SUFFIX);
+  }
+  if (entry == nullptr || entry->value == nullptr) {
+    return 0.0f;
+  }
+  char* end = nullptr;
+  const float gain = std::strtof(entry->value, &end);
+  if (end == entry->value) {
+    return 0.0f;
+  }
+  return std::clamp(gain, -24.0f, 24.0f);
 }
 
 }  // namespace
@@ -399,6 +422,7 @@ nopemusic_status AudioDecoder::Open(const char* path, AudioInfo* info) {
   info->sample_rate = impl_->sample_rate;
   info->channel_count = impl_->channel_count;
   info->duration_ms = impl_->duration_ms;
+  info->replaygain_db = ReplayGainDb(impl_->format->metadata);
   info->codec_name = impl_->codec_name;
   return NOPEMUSIC_OK;
 }

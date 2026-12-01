@@ -172,6 +172,14 @@ extern "C" nopemusic_status nopemusic_player_duration_ms(
   return NOPEMUSIC_OK;
 }
 
+extern "C" nopemusic_status nopemusic_player_set_equalizer(
+    nopemusic_player* player, const float* gains_db, size_t count) {
+  if (player == nullptr || gains_db == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return player->engine.SetEqualizer(gains_db, count);
+}
+
 extern "C" nopemusic_status nopemusic_player_set_volume(
     nopemusic_player* player, int volume) {
   if (player == nullptr) {

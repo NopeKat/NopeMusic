@@ -55,6 +55,8 @@ class PlayerEngine {
   nopemusic_status Previous();
   nopemusic_status Seek(std::int64_t position_ms);
 
+  nopemusic_status SetEqualizer(const float* gains_db, std::size_t count);
+
   nopemusic_status SetRepeatMode(int mode);
   int repeat_mode() const;
   nopemusic_status SetVolume(int volume);

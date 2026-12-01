@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
@@ -13,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/equalizer.h"
 #include "audio/null_output.h"
 #include "util/logging.h"
 #ifdef _WIN32
@@ -158,6 +160,7 @@ struct PlayerEngine::Impl {
   std::atomic<std::int64_t> duration_ms{0};
   std::atomic<std::int64_t> base_ms{0};
   std::atomic<std::uint64_t> base_frames{0};
+  Equalizer equalizer;
 
   struct SeekRequest {
     bool valid = false;
@@ -485,6 +488,7 @@ struct PlayerEngine::Impl {
     std::vector<float> source_chunk;
     std::vector<float> converted;
     int source_channels = 0;
+    float track_gain = 1.0f;
 
     while (!stopping.load()) {
       if (manual_previous.exchange(false)) {
@@ -535,8 +539,10 @@ struct PlayerEngine::Impl {
         source_rate.store(info.sample_rate);
         source_channels = info.channel_count;
         duration_ms.store(info.duration_ms);
+        track_gain = std::pow(10.0f, info.replaygain_db / 20.0f);
 
         const OutputFormat device = DeviceFormat();
+        equalizer.Configure(device.sample_rate, device.channel_count);
         if (!resampler.Configure(info.sample_rate, info.channel_count,
                                  device.sample_rate, device.channel_count)) {
           decoder.Close();
@@ -584,6 +590,17 @@ struct PlayerEngine::Impl {
         resampler.Flush(&converted);
       } else {
         resampler.Process(source_chunk.data(), frames, &converted);
+      }
+      if (track_gain != 1.0f) {
+        for (float& sample : converted) {
+          sample *= track_gain;
+        }
+      }
+      const OutputFormat output_format = DeviceFormat();
+      if (output_format.channel_count > 0) {
+        equalizer.Process(
+            converted.data(),
+            converted.size() / static_cast<std::size_t>(output_format.channel_count));
       }
       ApplyVolume(&converted);
 
@@ -983,6 +1000,15 @@ nopemusic_status PlayerEngine::Seek(std::int64_t position_ms) {
     impl_->seek.position_ms = position_ms;
   }
   impl_->Notify();
+  return NOPEMUSIC_OK;
+}
+
+nopemusic_status PlayerEngine::SetEqualizer(const float* gains_db,
+                                             std::size_t count) {
+  if (gains_db == nullptr || count == 0) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  impl_->equalizer.SetGains(gains_db, count);
   return NOPEMUSIC_OK;
 }
 

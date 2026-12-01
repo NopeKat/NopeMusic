@@ -13,6 +13,7 @@ struct AudioInfo {
   int sample_rate = 0;
   int channel_count = 0;
   std::int64_t duration_ms = 0;
+  float replaygain_db = 0.0f;
   std::string codec_name;
 };
 

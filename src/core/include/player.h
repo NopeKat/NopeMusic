@@ -75,6 +75,12 @@ nopemusic_status nopemusic_player_position_ms(const nopemusic_player* player,
 nopemusic_status nopemusic_player_duration_ms(const nopemusic_player* player,
                                                 int64_t* out_duration_ms);
 
+// Five peaking bands: 60, 250, 1000, 4000 and 12000 Hz. Gains are in dB,
+// clamped to [-12, 12]; an all-zero array bypasses the filters.
+nopemusic_status nopemusic_player_set_equalizer(nopemusic_player* player,
+                                                  const float* gains_db,
+                                                  size_t count);
+
 nopemusic_status nopemusic_player_set_volume(nopemusic_player* player,
                                                int volume);
 nopemusic_status nopemusic_player_volume(const nopemusic_player* player,

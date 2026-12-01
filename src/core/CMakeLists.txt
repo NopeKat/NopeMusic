@@ -67,6 +67,7 @@ endif()
 if(NOPEMUSIC_WITH_FFMPEG)
   list(APPEND NOPEMUSIC_CORE_SOURCES
     src/audio/audio_decoder.cpp
+  src/audio/equalizer.cpp
     src/audio/resampler.cpp
     src/audio/media_probe.cpp
     src/library/cover_cache.cpp

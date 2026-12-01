@@ -7,6 +7,9 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!-- Merged last on purpose: it replaces the acrylic brushes
+                     that WinUI uses for popups with opaque ones. -->
+                <ResourceDictionary Source="ms-appx:///Resources/SolidSurfaces.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

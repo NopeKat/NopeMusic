@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    This project forbids translucent effects. WinUI gives flyouts, tooltips and
+    other popups an acrylic background by default. The acrylic palette keys are
+    replaced with opaque brushes here; the dictionary is merged after
+    XamlControlsResources so the later definition wins.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorDefaultBrush"
+                             Color="#F9F9F9" />
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorBaseBrush"
+                             Color="#F3F3F3" />
+            <SolidColorBrush x:Key="AcrylicInAppFillColorDefaultBrush"
+                             Color="#F9F9F9" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorDefaultBrush"
+                             Color="#2C2C2C" />
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorBaseBrush"
+                             Color="#202020" />
+            <SolidColorBrush x:Key="AcrylicInAppFillColorDefaultBrush"
+                             Color="#2C2C2C" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="HighContrast">
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorDefaultBrush"
+                             Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="AcrylicBackgroundFillColorBaseBrush"
+                             Color="{ThemeResource SystemColorWindowColor}" />
+            <SolidColorBrush x:Key="AcrylicInAppFillColorDefaultBrush"
+                             Color="{ThemeResource SystemColorWindowColor}" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

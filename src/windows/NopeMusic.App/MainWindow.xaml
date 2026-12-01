@@ -8,6 +8,7 @@
     mc:Ignorable="d">
 
     <Grid x:Name="RootGrid"
+          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
           AllowDrop="True"
           DragOver="OnDragOver"
           Drop="OnDrop">
@@ -29,7 +30,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Title bar: extends into the caption area, Mica shows through. -->
+        <!-- Title bar: extends into the caption area so the toolbar can use it. -->
         <Grid x:Name="TitleBar"
               Grid.Row="0"
               Height="40"

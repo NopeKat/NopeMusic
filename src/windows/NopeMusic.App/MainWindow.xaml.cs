@@ -6,7 +6,6 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -77,7 +76,6 @@ public sealed partial class MainWindow : Window
         _player = app.Player;
         Title = "NopeMusic";
         ConfigureTitleBar();
-        TryEnableMica();
 
         TrackList.ItemsSource = _visibleTracks;
         AlbumGrid.ItemsSource = _albums;
@@ -212,9 +210,8 @@ public sealed partial class MainWindow : Window
         };
     }
 
-    // The shell draws its own title bar so Mica can run edge to edge; the
-    // system caption buttons stay where the user expects them, so the drag
-    // region is inset by whatever the caption buttons need.
+    // The shell draws its own title bar so the toolbar controls can sit next to
+    // the caption buttons; the window itself stays opaque, no backdrop effect.
     private void ConfigureTitleBar()
     {
         ExtendsContentIntoTitleBar = true;
@@ -225,22 +222,6 @@ public sealed partial class MainWindow : Window
         titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
         TitleBar.Padding = new Thickness(
             16, 0, Math.Max(16, titleBar.RightInset + 8), 0);
-    }
-
-    private void TryEnableMica()
-    {
-        try
-        {
-            SystemBackdrop = new MicaBackdrop();
-            _app.Log?.Info(
-                $"shell: mica supported={MicaController.IsSupported()}");
-        }
-        catch
-        {
-            // Windows 10 has no Mica controller; the window keeps its solid
-            // background and everything else still works.
-            _app.Log?.Info("shell: mica unavailable");
-        }
     }
 
     private static TextBlock TabHeader(string text) => new()

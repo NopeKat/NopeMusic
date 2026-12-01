@@ -208,12 +208,55 @@ public sealed partial class MainWindow : Window
 
     private void ApplyPlayerSettings()
     {
+        _suppressUi = true;
         VolumeSlider.Value = _settings.Current.Volume;
+        var gains = _settings.Current.Equalizer;
+        Eq60Slider.Value = gains.ElementAtOrDefault(0);
+        Eq250Slider.Value = gains.ElementAtOrDefault(1);
+        Eq1kSlider.Value = gains.ElementAtOrDefault(2);
+        Eq4kSlider.Value = gains.ElementAtOrDefault(3);
+        Eq12kSlider.Value = gains.ElementAtOrDefault(4);
+        _suppressUi = false;
 
         _player?.SetVolume(_settings.Current.Volume);
         _player?.SetMuted(_settings.Current.Muted);
         _player?.SetRepeatMode(_settings.Current.RepeatMode);
+        _player?.SetEqualizer(EqualizerGains());
         UpdateMuteButton();
+    }
+
+    private float[] EqualizerGains() => new[]
+    {
+        (float)Eq60Slider.Value,
+        (float)Eq250Slider.Value,
+        (float)Eq1kSlider.Value,
+        (float)Eq4kSlider.Value,
+        (float)Eq12kSlider.Value
+    };
+
+    private void OnEqualizerChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_suppressUi || _player is null)
+        {
+            return;
+        }
+        var gains = EqualizerGains();
+        _settings.Current.Equalizer = gains.ToList();
+        _player.SetEqualizer(gains);
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void OnEqualizerResetClicked(object sender, RoutedEventArgs e)
+    {
+        _suppressUi = true;
+        Eq60Slider.Value = 0;
+        Eq250Slider.Value = 0;
+        Eq1kSlider.Value = 0;
+        Eq4kSlider.Value = 0;
+        Eq12kSlider.Value = 0;
+        _suppressUi = false;
+        OnEqualizerChanged(sender, null!);
     }
 
     private void ApplyTheme()
@@ -324,6 +367,8 @@ public sealed partial class MainWindow : Window
         RemoveMenuItem.Text = _localization.T("remove_from_library");
         ThemeLabel.Text = _localization.T("theme");
         LanguageLabel.Text = _localization.T("language");
+        EqualizerLabel.Text = _localization.T("equalizer");
+        EqualizerResetButton.Content = _localization.T("equalizer_reset");
         AppInfo.Text =
             $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersionString()}";
 

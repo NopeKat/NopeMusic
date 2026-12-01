@@ -106,6 +106,58 @@
                                       HorizontalAlignment="Stretch"
                                       SelectionChanged="OnLanguageChanged"
                                       AutomationProperties.AutomationId="LanguageCombo" />
+                            <TextBlock x:Name="EqualizerLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <StackPanel Spacing="2">
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="60" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Slider x:Name="Eq60Slider" Grid.Column="1" Tag="0" Minimum="-12" Maximum="12"
+                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="250" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Slider x:Name="Eq250Slider" Grid.Column="1" Tag="1" Minimum="-12" Maximum="12"
+                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="1k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Slider x:Name="Eq1kSlider" Grid.Column="1" Tag="2" Minimum="-12" Maximum="12"
+                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="4k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Slider x:Name="Eq4kSlider" Grid.Column="1" Tag="3" Minimum="-12" Maximum="12"
+                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                </Grid>
+                                <Grid ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="36" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="12k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <Slider x:Name="Eq12kSlider" Grid.Column="1" Tag="4" Minimum="-12" Maximum="12"
+                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                </Grid>
+                                <Button x:Name="EqualizerResetButton"
+                                        Click="OnEqualizerResetClicked"
+                                        HorizontalAlignment="Left" />
+                            </StackPanel>
                             <TextBlock x:Name="AppInfo"
                                        Style="{StaticResource CaptionTextBlockStyle}" />
                         </StackPanel>

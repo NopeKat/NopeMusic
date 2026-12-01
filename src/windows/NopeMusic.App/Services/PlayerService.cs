@@ -120,6 +120,17 @@ public sealed class PlayerService : IDisposable, PlayerEventRelay
 
     public void SetVolume(int volume) => NativeMethods.PlayerSetVolume(_player, volume);
 
+    public void SetEqualizer(float[] gainsDb)
+    {
+        if (gainsDb.Length == 0)
+        {
+            return;
+        }
+        ThrowIfFailed(NativeMethods.PlayerSetEqualizer(
+                          _player, gainsDb, (UIntPtr)gainsDb.Length),
+                      "设置均衡器");
+    }
+
     public void SetMuted(bool muted) =>
         NativeMethods.PlayerSetMuted(_player, muted ? 1 : 0);
 

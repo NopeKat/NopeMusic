@@ -34,6 +34,8 @@ public sealed class AppSettings
 
     public List<string> Queue { get; set; } = new();
 
+    public List<float> Equalizer { get; set; } = new() { 0, 0, 0, 0, 0 };
+
     public long QueuePositionMs { get; set; }
 
     public WindowGeometry Window { get; set; } = new();

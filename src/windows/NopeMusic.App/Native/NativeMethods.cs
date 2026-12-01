@@ -90,6 +90,10 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_duration_ms")]
     internal static partial int PlayerDurationMs(IntPtr player, out long durationMs);
 
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_equalizer")]
+    internal static partial int PlayerSetEqualizer(IntPtr player, float[] gains,
+                                                    UIntPtr count);
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_player_set_volume")]
     internal static partial int PlayerSetVolume(IntPtr player, int volume);
 

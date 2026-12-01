@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Headphones">
+  <rect width="256" height="256" rx="56" fill="#38BDF8"/>
+  <path d="M72 148 V116 A56 56 0 0 1 184 116 V148" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round"/>
+  <rect x="56" y="132" width="30" height="56" rx="15" fill="#FFFFFF"/>
+  <rect x="170" y="132" width="30" height="56" rx="15" fill="#FFFFFF"/>
+</svg>

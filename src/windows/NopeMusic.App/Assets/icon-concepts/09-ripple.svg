@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Sound arcs">
+  <rect width="256" height="256" rx="56" fill="#F472B6"/>
+  <circle cx="82" cy="128" r="20" fill="#FFFFFF"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round">
+    <path d="M118 92 A50 50 0 0 1 118 164" opacity="0.9"/>
+    <path d="M148 70 A84 84 0 0 1 148 186" opacity="0.62"/>
+    <path d="M178 50 A118 118 0 0 1 178 206" opacity="0.34"/>
+  </g>
+</svg>

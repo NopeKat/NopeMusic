@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Speaker">
+  <rect width="256" height="256" rx="56" fill="#FB7185"/>
+  <path d="M92 104 H116 L148 72 V184 L116 152 H92 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M170 102 A42 42 0 0 1 170 154" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+  <path d="M190 84 A68 68 0 0 1 190 172" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" opacity="0.55"/>
+</svg>

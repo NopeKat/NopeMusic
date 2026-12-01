@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Play with progress ring">
+  <rect width="256" height="256" rx="56" fill="#E8EDF5"/>
+  <circle cx="128" cy="128" r="74" fill="none" stroke="#101318" stroke-width="10" opacity="0.14"/>
+  <path d="M128 54 A74 74 0 1 1 54 128" fill="none" stroke="#101318" stroke-width="12" stroke-linecap="round"/>
+  <path d="M106 92 L166 128 L106 164 Z" fill="#101318" stroke="#101318" stroke-width="14" stroke-linejoin="round"/>
+</svg>

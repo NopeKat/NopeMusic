@@ -231,6 +231,11 @@ internal static unsafe partial class NativeMethods
         public fixed byte Album[256];
         public fixed byte Path[1024];
         public fixed byte CoverFile[1024];
+        public int SampleRate;
+        public int BitsPerSample;
+        public long PlayCount;
+        public long LastPlayedAt;
+        public long AddedAt;
     }
 
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_open",
@@ -261,6 +266,9 @@ internal static unsafe partial class NativeMethods
                                                    [Out] TrackInfo[] tracks,
                                                    uint capacity,
                                                    out uint written);
+
+    [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_mark_played")]
+    internal static partial int LibraryMarkPlayed(IntPtr library, ulong trackId);
 
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct AlbumInfo

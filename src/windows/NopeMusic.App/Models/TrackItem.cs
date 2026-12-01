@@ -19,6 +19,12 @@ public sealed class TrackItem : INotifyPropertyChanged
     public long DurationMs { get; init; }
     public int TrackNo { get; init; }
     public int DiscNo { get; init; }
+    public int SampleRate { get; init; }
+    public int BitsPerSample { get; init; }
+    /// <summary>Bumped when a play starts; the smart lists read it back.</summary>
+    public long PlayCount { get; set; }
+    public long LastPlayedAt { get; init; }
+    public long AddedAt { get; init; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

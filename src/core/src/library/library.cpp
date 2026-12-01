@@ -272,8 +272,9 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       *database_,
       "INSERT INTO tracks(path_key, size, mtime, duration_ms, codec, title, "
       "artist, album, track_no, disc_no, year, cover_id, missing, "
-      "last_seen_at) "
-      "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13) "
+      "last_seen_at, sample_rate, bits_per_sample, added_at) "
+      "VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 0, ?13, ?14, "
+      "?15, ?13) "
       "ON CONFLICT(path_key) DO UPDATE SET "
       "size = excluded.size, mtime = excluded.mtime, "
       "duration_ms = excluded.duration_ms, codec = excluded.codec, "
@@ -281,6 +282,8 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       "album = excluded.album, track_no = excluded.track_no, "
       "disc_no = excluded.disc_no, year = excluded.year, "
       "cover_id = excluded.cover_id, missing = 0, "
+      "sample_rate = excluded.sample_rate, "
+      "bits_per_sample = excluded.bits_per_sample, "
       "last_seen_at = excluded.last_seen_at;");
   if (!select.valid() || !touch.valid() || !revive.valid() ||
       !update_cover.valid() || !cover_insert.valid() || !cover_select.valid() ||
@@ -416,6 +419,8 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
         upsert.BindInt64(12, static_cast<std::int64_t>(cover_id));
       }
       upsert.BindInt64(13, scan_started);
+      upsert.BindInt64(14, metadata.sample_rate);
+      upsert.BindInt64(15, metadata.bits_per_sample);
       failed = !upsert.Execute();
       upsert.Reset();
       if (exists) {
@@ -582,6 +587,23 @@ void Library::CancelScan() {
   }
 }
 
+nopemusic_status Library::MarkPlayed(std::uint64_t track_id) {
+  Statement update(
+      *database_,
+      "UPDATE tracks SET play_count = play_count + 1, last_played_at = ?1 "
+      "WHERE id = ?2;");
+  if (!update.valid()) {
+    return NOPEMUSIC_ERROR_IO;
+  }
+  update.BindInt64(1, NowMillis());
+  update.BindInt64(2, static_cast<std::int64_t>(track_id));
+  if (!update.Execute()) {
+    Log(LogLevel::kError, "library: mark played failed");
+    return NOPEMUSIC_ERROR_IO;
+  }
+  return NOPEMUSIC_OK;
+}
+
 nopemusic_status Library::RemoveTrack(std::uint64_t track_id) {
   Statement remove(*database_, "DELETE FROM tracks WHERE id = ?1;");
   if (!remove.valid()) {
@@ -667,7 +689,9 @@ nopemusic_status Library::QueryTracks(std::uint64_t offset,
   Statement statement(
       *database_,
       "SELECT t.id, t.duration_ms, t.track_no, t.disc_no, t.year, "
-      "t.title, t.artist, t.album, t.path_key, t.cover_id, c.file "
+      "t.title, t.artist, t.album, t.path_key, t.cover_id, c.file, "
+      "t.sample_rate, t.bits_per_sample, t.play_count, t.last_played_at, "
+      "t.added_at "
       "FROM tracks t LEFT JOIN covers c ON c.id = t.cover_id "
       "WHERE t.missing = 0 ORDER BY t.path_key LIMIT ?1 OFFSET ?2;");
   if (!statement.valid()) {
@@ -689,6 +713,11 @@ nopemusic_status Library::QueryTracks(std::uint64_t offset,
     row.path = statement.ColumnText(8);
     row.cover_id = static_cast<std::uint64_t>(statement.ColumnInt64(9));
     row.cover_file = CoverPath(statement.ColumnText(10));
+    row.sample_rate = static_cast<int>(statement.ColumnInt64(11));
+    row.bits_per_sample = static_cast<int>(statement.ColumnInt64(12));
+    row.play_count = statement.ColumnInt64(13);
+    row.last_played_at = statement.ColumnInt64(14);
+    row.added_at = statement.ColumnInt64(15);
     out->push_back(std::move(row));
     if (out->size() >= limit) {
       break;

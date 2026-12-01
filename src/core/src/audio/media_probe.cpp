@@ -117,6 +117,19 @@ bool ReadTrackMetadata(const char* path_utf8, TrackMetadata* out) {
     if (codec_name != nullptr) {
       metadata.codec = codec_name;
     }
+    metadata.sample_rate = stream->codecpar->sample_rate > 0
+                               ? stream->codecpar->sample_rate
+                               : 0;
+    const AVCodecParameters* parameters = stream->codecpar;
+    if (parameters->bits_per_raw_sample > 0) {
+      metadata.bits_per_sample = parameters->bits_per_raw_sample;
+    } else if (parameters->bits_per_coded_sample > 0) {
+      metadata.bits_per_sample = parameters->bits_per_coded_sample;
+    } else if (parameters->format >= 0) {
+      metadata.bits_per_sample =
+          av_get_bytes_per_sample(static_cast<AVSampleFormat>(parameters->format)) *
+          8;
+    }
 
     if (format->duration != AV_NOPTS_VALUE) {
       metadata.duration_ms =

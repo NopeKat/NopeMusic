@@ -145,6 +145,14 @@ extern "C" nopemusic_status nopemusic_library_cancel_scan(
   return NOPEMUSIC_OK;
 }
 
+extern "C" nopemusic_status nopemusic_library_mark_played(
+    nopemusic_library* library, uint64_t track_id) {
+  if (library == nullptr) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  return library->impl->MarkPlayed(track_id);
+}
+
 extern "C" nopemusic_status nopemusic_library_set_scan_excludes(
     nopemusic_library* library, const char* const* patterns, size_t count) {
   if (library == nullptr || (patterns == nullptr && count > 0)) {
@@ -238,6 +246,11 @@ extern "C" nopemusic_status nopemusic_library_query_tracks(
     info.track_no = row.track_no;
     info.disc_no = row.disc_no;
     info.year = row.year;
+    info.sample_rate = row.sample_rate;
+    info.bits_per_sample = row.bits_per_sample;
+    info.play_count = row.play_count;
+    info.last_played_at = row.last_played_at;
+    info.added_at = row.added_at;
     CopyText(info.title, sizeof(info.title), row.title, kTitleTruncated,
              &info.flags);
     CopyText(info.artist, sizeof(info.artist), row.artist, kArtistTruncated,

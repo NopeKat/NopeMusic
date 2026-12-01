@@ -55,6 +55,7 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<TrackItem> _albumDetailTracks = Array.Empty<TrackItem>();
     private IReadOnlyList<TrackItem> _artistDetailTracks = Array.Empty<TrackItem>();
     private string _searchText = string.Empty;
+    private int _smartMode;
     private TrackItem? _currentTrack;
     private LyricsDocument _lyrics = LyricsDocument.Empty;
     private int _lyricIndex = -1;
@@ -488,6 +489,16 @@ public sealed partial class MainWindow : Window
             _localization.T("mode_shuffle")
         }, _settings.Current.RepeatMode);
 
+        RebuildCombo(SmartCombo, new[]
+        {
+            _localization.T("smart_all"),
+            _localization.T("smart_recent"),
+            _localization.T("smart_never"),
+            _localization.T("smart_highres"),
+            _localization.T("smart_lossless")
+        }, _smartMode);
+        SetName(SmartCombo, "smart_list");
+
         RebuildCombo(SortCombo, new[]
         {
             _localization.T("sort_title"),
@@ -620,7 +631,31 @@ public sealed partial class MainWindow : Window
                 Contains(track.Album, term));
         }
 
-        query = ApplySort(query);
+        // Smart lists are cheap because everything they need is already on the
+        // track rows: no extra query, no second load pass.
+        switch (_smartMode)
+        {
+            case 1:
+                query = query.OrderByDescending(track => track.AddedAt)
+                             .ThenByDescending(track => track.Id)
+                             .Take(200);
+                break;
+            case 2:
+                query = query.Where(track => track.PlayCount == 0);
+                break;
+            case 3:
+                query = query.Where(track =>
+                    track.BitsPerSample >= 24 || track.SampleRate >= 96000);
+                break;
+            case 4:
+                query = query.Where(track => IsLossless(track.Path));
+                break;
+        }
+
+        if (_smartMode != 1)
+        {
+            query = ApplySort(query);
+        }
         var selectedPath = (TrackList.SelectedItem as TrackItem)?.Path;
 
         // Swap the whole source in one assignment instead of adding rows one by
@@ -649,6 +684,31 @@ public sealed partial class MainWindow : Window
     private static bool Contains(string value, string term) =>
         !string.IsNullOrEmpty(value) &&
         value.Contains(term, StringComparison.OrdinalIgnoreCase);
+
+    // Codec names are not stored on the row, but the extension is enough for
+    // the lossless bucket: mp3/ogg/aac/m4a are the lossy containers here.
+    private static bool IsLossless(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".flac", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".wav", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".aiff", StringComparison.OrdinalIgnoreCase) ||
+               extension.Equals(".ape", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void OnSmartModeChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi)
+        {
+            return;
+        }
+        _smartMode = Math.Max(0, SmartCombo.SelectedIndex);
+        RefreshVisibleTracks();
+    }
 
     private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
     {
@@ -1432,7 +1492,12 @@ public sealed partial class MainWindow : Window
             CoverFile = track.CoverFile,
             DurationMs = track.DurationMs,
             TrackNo = track.TrackNo,
-            DiscNo = track.DiscNo
+            DiscNo = track.DiscNo,
+            SampleRate = track.SampleRate,
+            BitsPerSample = track.BitsPerSample,
+            PlayCount = track.PlayCount,
+            LastPlayedAt = track.LastPlayedAt,
+            AddedAt = track.AddedAt
         };
         _allTracks[index] = updated;
         if (ReferenceEquals(_currentTrack, track))
@@ -1817,6 +1882,12 @@ public sealed partial class MainWindow : Window
     private void OnTrackChanged(string path)
     {
         _currentTrack = FindTrack(path);
+        if (_currentTrack is not null)
+        {
+            // One play per start, before the smart list is next recomputed.
+            _library?.MarkPlayed(_currentTrack.Id);
+            ++_currentTrack.PlayCount;
+        }
         _queueIndex = _queuePaths.FindIndex(item =>
             string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
         if (_queueIndex < 0)

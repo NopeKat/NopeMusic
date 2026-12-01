@@ -37,6 +37,11 @@ typedef struct nopemusic_track_info {
   char album[NOPEMUSIC_TEXT_SHORT];
   char path[NOPEMUSIC_TEXT_PATH];
   char cover_file[NOPEMUSIC_TEXT_PATH];
+  int32_t sample_rate;
+  int32_t bits_per_sample;
+  int64_t play_count;
+  int64_t last_played_at;
+  int64_t added_at;
 } nopemusic_track_info;
 
 typedef struct nopemusic_album_info {
@@ -98,6 +103,12 @@ nopemusic_status nopemusic_library_set_scan_excludes(
 // Removes one indexed track; the file on disk is left untouched.
 nopemusic_status nopemusic_library_remove_track(
     nopemusic_library* library, uint64_t track_id);
+
+// Records one play: bumps play_count and stamps last_played_at. Smart lists
+// ("never played", "recently played") are built from those two columns.
+nopemusic_status nopemusic_library_mark_played(
+    nopemusic_library* library, uint64_t track_id);
+
 // Replaces the editable metadata of one indexed track. The next full scan may
 // overwrite these values again when the file itself changes.
 nopemusic_status nopemusic_library_update_track(

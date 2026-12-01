@@ -27,6 +27,11 @@ struct TrackRow {
   int track_no = 0;
   int disc_no = 0;
   int year = 0;
+  int sample_rate = 0;
+  int bits_per_sample = 0;
+  std::int64_t play_count = 0;
+  std::int64_t last_played_at = 0;
+  std::int64_t added_at = 0;
   std::uint64_t cover_id = 0;
   std::string title;
   std::string artist;
@@ -78,6 +83,9 @@ class Library {
   void SetScanExcludes(std::vector<std::string> patterns);
   void CancelScan();
   nopemusic_status RemoveTrack(std::uint64_t track_id);
+  // Bumps the play counter and stamps the time; called once when a track
+  // actually starts playing, not when it is queued.
+  nopemusic_status MarkPlayed(std::uint64_t track_id);
   nopemusic_status UpdateTrackMetadata(std::uint64_t track_id,
                                        const std::string& title,
                                        const std::string& artist,

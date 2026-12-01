@@ -47,6 +47,31 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
         ScanProgress?.Invoke(scanned, current);
     }
 
+    // Called once when a track starts, so smart lists see a stable count even
+    // if the user skips after a few seconds.
+    public void MarkPlayed(ulong trackId)
+    {
+        if (_library == IntPtr.Zero || trackId == 0)
+        {
+            return;
+        }
+        _gate.Wait();
+        try
+        {
+            NativeMethods.LibraryMarkPlayed(_library, trackId);
+        }
+        catch (Exception exception)
+        {
+            // Playback must not fail because a counter could not be written.
+            System.Diagnostics.Debug.WriteLine(
+                "shell: mark played failed: " + exception.Message);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public void CancelScan()
     {
         if (_library != IntPtr.Zero)
@@ -55,8 +80,7 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
         }
     }
 
-    public void SetScanExcludes(IReadOnlyList<string> patterns)
-    {
+    public void SetScanExcludes(IReadOnlyList<string> patterns)    {
         _gate.Wait();
         try
         {
@@ -326,7 +350,12 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
             CoverFile = ReadUtf8(info->CoverFile),
             DurationMs = info->DurationMs,
             TrackNo = info->TrackNo,
-            DiscNo = info->DiscNo
+            DiscNo = info->DiscNo,
+            SampleRate = info->SampleRate,
+            BitsPerSample = info->BitsPerSample,
+            PlayCount = info->PlayCount,
+            LastPlayedAt = info->LastPlayedAt,
+            AddedAt = info->AddedAt
         };
     }
 

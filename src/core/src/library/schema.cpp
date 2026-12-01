@@ -8,7 +8,7 @@ namespace nope::music {
 
 namespace {
 
-constexpr int kSchemaVersion = 2;
+constexpr int kSchemaVersion = 3;
 
 const char* kSchemaSql = R"sql(
 CREATE TABLE IF NOT EXISTS meta (
@@ -86,6 +86,52 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_albums_name_artist
   ON albums(name, album_artist);
 )sql";
 
+// Columns added after the first release. ALTER TABLE has no IF NOT EXISTS, so
+// each one is checked against PRAGMA table_info first; that also makes a
+// half-applied migration safe to rerun.
+struct AddedColumn {
+  const char* table;
+  const char* name;
+  const char* definition;
+};
+
+constexpr AddedColumn kAddedColumns[] = {
+    {"tracks", "sample_rate", "INTEGER NOT NULL DEFAULT 0"},
+    {"tracks", "bits_per_sample", "INTEGER NOT NULL DEFAULT 0"},
+    {"tracks", "play_count", "INTEGER NOT NULL DEFAULT 0"},
+    {"tracks", "last_played_at", "INTEGER NOT NULL DEFAULT 0"},
+    {"tracks", "added_at", "INTEGER NOT NULL DEFAULT 0"},
+};
+
+bool ColumnExists(Database& database, const char* table, const char* column) {
+  const std::string pragma = std::string("PRAGMA table_info(") + table + ");";
+  Statement statement(database, pragma.c_str());
+  if (!statement.valid()) {
+    return false;
+  }
+  while (statement.Step()) {
+    if (statement.ColumnText(1) == column) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ApplyAddedColumns(Database& database) {
+  for (const AddedColumn& column : kAddedColumns) {
+    if (ColumnExists(database, column.table, column.name)) {
+      continue;
+    }
+    const std::string sql = std::string("ALTER TABLE ") + column.table +
+                            " ADD COLUMN " + column.name + " " +
+                            column.definition + ";";
+    if (!database.Exec(sql.c_str())) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 nopemusic_status InitializeSchema(Database& database) {
@@ -119,7 +165,19 @@ nopemusic_status InitializeSchema(Database& database) {
   if (version > kSchemaVersion) {
     return NOPEMUSIC_ERROR_INTERNAL;
   }
+  // Runs on every open: a fresh database gets the columns the CREATE TABLE
+  // above predates, and an older one is upgraded in place.
+  if (!ApplyAddedColumns(database)) {
+    return NOPEMUSIC_ERROR_IO;
+  }
   if (version < kSchemaVersion) {
+    // Rows indexed before added_at existed have no add date of their own; the
+    // last time the scanner saw them is the closest signal available, and the
+    // shell falls back to id order within the same timestamp.
+    database.Exec(
+        "UPDATE tracks SET added_at = last_seen_at "
+        "WHERE added_at = 0 AND last_seen_at > 0;");
+
     Statement update(
         database,
         "UPDATE meta SET value = ?1 WHERE key = 'schema_version';");

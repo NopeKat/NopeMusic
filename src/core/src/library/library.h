@@ -72,6 +72,10 @@ class Library {
       std::function<void(std::uint64_t scanned, const std::string& path)>;
 
   void SetScanProgressSink(ScanProgressSink sink);
+  // Wildcards matched case-insensitively against the file or directory name of
+  // every entry below the scan root. A matching directory is not descended
+  // into, so "cache" or "*.bak" keeps those trees and files out of the index.
+  void SetScanExcludes(std::vector<std::string> patterns);
   void CancelScan();
   nopemusic_status RemoveTrack(std::uint64_t track_id);
   nopemusic_status UpdateTrackMetadata(std::uint64_t track_id,
@@ -104,6 +108,8 @@ class Library {
 
   std::mutex progress_mutex_;
   ScanProgressSink progress_sink_;
+  std::mutex exclude_mutex_;
+  std::vector<std::string> exclude_patterns_;
   std::atomic<bool> scan_active_{false};
   std::atomic<bool> cancel_requested_{false};
 };

@@ -75,6 +75,51 @@ std::string TrimTrailingSlashes(std::string value) {
   return value;
 }
 
+// Case-insensitive wildcard match over one path component: '*' spans any run,
+// '?' exactly one character. A pattern without wildcards must equal the name.
+bool WildcardMatch(const char* pattern, const char* text) {
+  const char* star = nullptr;
+  const char* resume = nullptr;
+  while (*text != '\0') {
+    if (*pattern == '?' ||
+        (*pattern != '\0' &&
+         std::tolower(static_cast<unsigned char>(*pattern)) ==
+             std::tolower(static_cast<unsigned char>(*text)))) {
+      ++pattern;
+      ++text;
+    } else if (*pattern == '*') {
+      star = pattern++;
+      resume = text;
+    } else if (star != nullptr) {
+      pattern = star + 1;
+      text = ++resume;
+    } else {
+      return false;
+    }
+  }
+  while (*pattern == '*') {
+    ++pattern;
+  }
+  return *pattern == '\0';
+}
+
+bool MatchesAnyExclude(const std::vector<std::string>& patterns,
+                       const fs::path& path) {
+  if (patterns.empty()) {
+    return false;
+  }
+  const std::string name = path.filename().string();
+  if (name.empty()) {
+    return false;
+  }
+  for (const std::string& pattern : patterns) {
+    if (!pattern.empty() && WildcardMatch(pattern.c_str(), name.c_str())) {
+      return true;
+    }
+  }
+  return false;
+}
+
 std::string EscapeLike(const std::string& value) {
   std::string escaped;
   escaped.reserve(value.size() * 2);
@@ -169,6 +214,11 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
     std::lock_guard<std::mutex> lock(progress_mutex_);
     sink = progress_sink_;
   }
+  std::vector<std::string> excludes;
+  {
+    std::lock_guard<std::mutex> lock(exclude_mutex_);
+    excludes = exclude_patterns_;
+  }
 
   Statement select(
       *database_,
@@ -259,6 +309,19 @@ nopemusic_status Library::Scan(const char* root_utf8, ScanTotals* totals) {
       return NOPEMUSIC_ERROR_CANCELLED;
     }
     const fs::directory_entry& entry = *iterator;
+    // Excludes apply to the name of every entry, not only to files: a matched
+    // directory is pruned from the walk instead of being filtered file by file.
+    if (entry.is_directory(error)) {
+      error.clear();
+      if (MatchesAnyExclude(excludes, entry.path())) {
+        iterator.disable_recursion_pending();
+      }
+      continue;
+    }
+    error.clear();
+    if (MatchesAnyExclude(excludes, entry.path())) {
+      continue;
+    }
     if (!entry.is_regular_file(error) || error) {
       error.clear();
       continue;
@@ -492,6 +555,25 @@ bool Library::RefreshAggregates() {
 void Library::SetScanProgressSink(ScanProgressSink sink) {
   std::lock_guard<std::mutex> lock(progress_mutex_);
   progress_sink_ = std::move(sink);
+}
+
+void Library::SetScanExcludes(std::vector<std::string> patterns) {
+  std::vector<std::string> cleaned;
+  cleaned.reserve(patterns.size());
+  for (std::string& pattern : patterns) {
+    const auto first = std::find_if_not(
+        pattern.begin(), pattern.end(),
+        [](unsigned char character) { return std::isspace(character) != 0; });
+    const auto last = std::find_if_not(
+        pattern.rbegin(), pattern.rend(),
+        [](unsigned char character) { return std::isspace(character) != 0; })
+                          .base();
+    if (first < last) {
+      cleaned.emplace_back(first, last);
+    }
+  }
+  std::lock_guard<std::mutex> lock(exclude_mutex_);
+  exclude_patterns_ = std::move(cleaned);
 }
 
 void Library::CancelScan() {

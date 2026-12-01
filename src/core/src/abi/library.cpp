@@ -145,6 +145,22 @@ extern "C" nopemusic_status nopemusic_library_cancel_scan(
   return NOPEMUSIC_OK;
 }
 
+extern "C" nopemusic_status nopemusic_library_set_scan_excludes(
+    nopemusic_library* library, const char* const* patterns, size_t count) {
+  if (library == nullptr || (patterns == nullptr && count > 0)) {
+    return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
+  }
+  std::vector<std::string> excludes;
+  excludes.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
+    if (patterns[i] != nullptr) {
+      excludes.emplace_back(patterns[i]);
+    }
+  }
+  library->impl->SetScanExcludes(std::move(excludes));
+  return NOPEMUSIC_OK;
+}
+
 extern "C" nopemusic_status nopemusic_library_remove_track(
     nopemusic_library* library, uint64_t track_id) {
   if (library == nullptr) {

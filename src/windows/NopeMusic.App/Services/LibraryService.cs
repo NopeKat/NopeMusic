@@ -55,6 +55,25 @@ public sealed class LibraryService : IDisposable, ScanProgressRelay
         }
     }
 
+    public void SetScanExcludes(IReadOnlyList<string> patterns)
+    {
+        _gate.Wait();
+        try
+        {
+            var items = new string[patterns.Count];
+            for (var i = 0; i < patterns.Count; i++)
+            {
+                items[i] = patterns[i];
+            }
+            var status = NativeMethods.LibrarySetScanExcludes(_library, items);
+            ThrowIfFailed(status, "设置扫描排除规则");
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     public void RemoveTrack(ulong trackId)
     {
         _gate.Wait();

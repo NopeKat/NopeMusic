@@ -59,8 +59,10 @@
             </Grid.ColumnDefinitions>
 
             <Button x:Name="ScanButton"
-                    Click="OnScanClicked"
                     AutomationProperties.AutomationId="ScanButton">
+                <Button.Flyout>
+                    <MenuFlyout x:Name="ScanMenu" Opening="OnScanMenuOpening" />
+                </Button.Flyout>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE8B7;" FontSize="14" />
                     <TextBlock x:Name="ScanButtonText" />
@@ -112,6 +114,22 @@
                                       HorizontalAlignment="Stretch"
                                       SelectionChanged="OnOutputDeviceChanged"
                                       AutomationProperties.AutomationId="OutputDeviceCombo" />
+                            <TextBlock x:Name="ScanRootsLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <StackPanel x:Name="ScanRootsPanel" Spacing="4" />
+                            <Button x:Name="AddScanRootButton"
+                                    Click="OnAddScanRootClicked"
+                                    Padding="10,4"
+                                    HorizontalAlignment="Left"
+                                    AutomationProperties.AutomationId="AddScanRootButton" />
+                            <TextBlock x:Name="ScanExcludesLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBox x:Name="ScanExcludesBox"
+                                     AcceptsReturn="True"
+                                     Height="72"
+                                     TextWrapping="Wrap"
+                                     TextChanged="OnScanExcludesChanged"
+                                     AutomationProperties.AutomationId="ScanExcludesBox" />
                             <TextBlock x:Name="EqualizerLabel"
                                        Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <StackPanel Spacing="2">

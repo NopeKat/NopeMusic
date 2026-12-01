@@ -30,7 +30,14 @@ public sealed class AppSettings
 
     public int RepeatMode { get; set; }
 
+    /// <summary>Legacy single root; migrated into ScanRoots on load.</summary>
     public string LastScanRoot { get; set; } = string.Empty;
+
+    /// <summary>Folders the library scans and watches; scanned in this order.</summary>
+    public List<string> ScanRoots { get; set; } = new();
+
+    /// <summary>Wildcard names pruned from every scan, one per entry.</summary>
+    public List<string> ScanExcludes { get; set; } = new();
 
     /// <summary>Pinned render endpoint id; empty follows the system default.</summary>
     public string OutputDevice { get; set; } = string.Empty;
@@ -113,6 +120,15 @@ public sealed class SettingsService
         }
         settings.LastScanRoot ??= string.Empty;
         settings.OutputDevice ??= string.Empty;
+        settings.ScanRoots ??= new List<string>();
+        settings.ScanExcludes ??= new List<string>();
+        // Older profiles only know one root; keep them working and let the
+        // shell own the list from then on.
+        if (settings.ScanRoots.Count == 0 &&
+            !string.IsNullOrWhiteSpace(settings.LastScanRoot))
+        {
+            settings.ScanRoots.Add(settings.LastScanRoot);
+        }
         settings.Window ??= new WindowGeometry();
         if (settings.Window.Width < 600 || settings.Window.Height < 400)
         {

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "status.h"
@@ -86,6 +87,13 @@ nopemusic_status nopemusic_library_set_scan_progress_callback(
 // Asks a running scan to stop; it returns NOPEMUSIC_ERROR_CANCELLED after
 // rolling back the current batch.
 nopemusic_status nopemusic_library_cancel_scan(nopemusic_library* library);
+
+// Wildcard patterns matched case-insensitively against the name of every file
+// and directory below a scan root; '*' spans any run and '?' one character. A
+// matched directory is pruned instead of being walked. Passing zero patterns
+// clears the list. Takes effect for the next scan.
+nopemusic_status nopemusic_library_set_scan_excludes(
+    nopemusic_library* library, const char* const* patterns, size_t count);
 
 // Removes one indexed track; the file on disk is left untouched.
 nopemusic_status nopemusic_library_remove_track(

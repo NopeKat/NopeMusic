@@ -7,7 +7,16 @@ public sealed class LocalizationService
 {
     private static readonly Dictionary<string, string> Chinese = new()
     {
-        ["scan"] = "选择文件夹并扫描",
+        ["scan"] = "扫描",
+        ["scan_add_folder"] = "添加文件夹并扫描…",
+        ["scan_rescan_all"] = "重新扫描全部位置（{0} 个）",
+        ["scan_rescan_root"] = "重扫：{0}",
+        ["scan_roots"] = "扫描位置",
+        ["scan_add_root"] = "添加文件夹",
+        ["scan_excludes"] = "排除规则",
+        ["scan_excludes_hint"] = "每行一条，按目录名或文件名匹配，支持 * 和 ?",
+        ["remove"] = "移除",
+        ["scan_none"] = "尚未添加扫描位置",
         ["search"] = "搜索",
         ["search_placeholder"] = "搜索标题、艺术家或专辑",
         ["tracks"] = "曲目",
@@ -111,7 +120,16 @@ public sealed class LocalizationService
 
     private static readonly Dictionary<string, string> English = new()
     {
-        ["scan"] = "Choose folder and scan",
+        ["scan"] = "Scan",
+        ["scan_add_folder"] = "Add folder and scan…",
+        ["scan_rescan_all"] = "Rescan all locations ({0})",
+        ["scan_rescan_root"] = "Rescan: {0}",
+        ["scan_roots"] = "Scan locations",
+        ["scan_add_root"] = "Add folder",
+        ["scan_excludes"] = "Excluded names",
+        ["scan_excludes_hint"] = "One per line, matched against directory or file names; * and ? are supported",
+        ["remove"] = "Remove",
+        ["scan_none"] = "No scan location yet",
         ["search_placeholder"] = "Search title, artist or album",
         ["tracks"] = "Tracks",
         ["albums"] = "Albums",

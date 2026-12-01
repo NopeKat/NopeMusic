@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Microsoft.UI.Dispatching;
 
@@ -9,7 +10,7 @@ public sealed class FolderMonitorService : IDisposable
     private const int DebounceSeconds = 2;
 
     private readonly DispatcherQueueTimer _timer;
-    private FileSystemWatcher? _watcher;
+    private readonly List<FileSystemWatcher> _watchers = new();
     private bool _dirty;
 
     public FolderMonitorService(DispatcherQueue dispatcher)
@@ -22,42 +23,59 @@ public sealed class FolderMonitorService : IDisposable
 
     public event Action? Changed;
 
-    public void SetRoot(string path)
+    public void SetRoot(string path) => SetRoots(new[] { path });
+
+    public void SetRoots(IEnumerable<string> paths)
     {
         DisposeWatcher();
-        if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
+        foreach (var path in paths)
         {
-            return;
-        }
+            if (string.IsNullOrEmpty(path) || !Directory.Exists(path))
+            {
+                continue;
+            }
 
-        _watcher = new FileSystemWatcher(path)
-        {
-            IncludeSubdirectories = true,
-            NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName |
-                           NotifyFilters.LastWrite | NotifyFilters.Size,
-            InternalBufferSize = 64 * 1024
-        };
-        _watcher.Created += OnChanged;
-        _watcher.Changed += OnChanged;
-        _watcher.Deleted += OnChanged;
-        _watcher.Renamed += OnRenamed;
-        _watcher.Error += (_, _) => MarkDirty();
-        _watcher.EnableRaisingEvents = true;
+            FileSystemWatcher watcher;
+            try
+            {
+                watcher = new FileSystemWatcher(path)
+                {
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.FileName |
+                                   NotifyFilters.DirectoryName |
+                                   NotifyFilters.LastWrite |
+                                   NotifyFilters.Size,
+                    InternalBufferSize = 64 * 1024
+                };
+            }
+            catch (Exception)
+            {
+                // A root that vanished or denies access simply stays unwatched.
+                continue;
+            }
+            watcher.Created += OnChanged;
+            watcher.Changed += OnChanged;
+            watcher.Deleted += OnChanged;
+            watcher.Renamed += OnRenamed;
+            watcher.Error += (_, _) => MarkDirty();
+            watcher.EnableRaisingEvents = true;
+            _watchers.Add(watcher);
+        }
     }
 
     public void Pause()
     {
-        if (_watcher is not null)
+        foreach (var watcher in _watchers)
         {
-            _watcher.EnableRaisingEvents = false;
+            watcher.EnableRaisingEvents = false;
         }
     }
 
     public void Resume()
     {
-        if (_watcher is not null)
+        foreach (var watcher in _watchers)
         {
-            _watcher.EnableRaisingEvents = true;
+            watcher.EnableRaisingEvents = true;
         }
         if (_dirty)
         {
@@ -89,13 +107,12 @@ public sealed class FolderMonitorService : IDisposable
 
     private void DisposeWatcher()
     {
-        if (_watcher is null)
+        foreach (var watcher in _watchers)
         {
-            return;
+            watcher.EnableRaisingEvents = false;
+            watcher.Dispose();
         }
-        _watcher.EnableRaisingEvents = false;
-        _watcher.Dispose();
-        _watcher = null;
+        _watchers.Clear();
     }
 
     public void Dispose()

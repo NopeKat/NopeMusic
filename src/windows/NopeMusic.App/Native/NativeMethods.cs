@@ -317,6 +317,49 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_cancel_scan")]
     internal static partial int LibraryCancelScan(IntPtr library);
 
+    [LibraryImport(LibraryName,
+        EntryPoint = "nopemusic_library_set_scan_excludes")]
+    private static partial int LibrarySetScanExcludesRaw(IntPtr library,
+                                                         IntPtr patterns,
+                                                         UIntPtr count);
+
+    internal static int LibrarySetScanExcludes(IntPtr library, string[] patterns)
+    {
+        if (patterns.Length == 0)
+        {
+            return LibrarySetScanExcludesRaw(library, IntPtr.Zero, UIntPtr.Zero);
+        }
+        var pointers = new IntPtr[patterns.Length];
+        try
+        {
+            for (var i = 0; i < patterns.Length; i++)
+            {
+                pointers[i] = Marshal.StringToCoTaskMemUTF8(patterns[i]);
+            }
+            var handle = GCHandle.Alloc(pointers, GCHandleType.Pinned);
+            try
+            {
+                return LibrarySetScanExcludesRaw(
+                    library, handle.AddrOfPinnedObject(),
+                    (UIntPtr)patterns.Length);
+            }
+            finally
+            {
+                handle.Free();
+            }
+        }
+        finally
+        {
+            foreach (var pointer in pointers)
+            {
+                if (pointer != IntPtr.Zero)
+                {
+                    Marshal.FreeCoTaskMem(pointer);
+                }
+            }
+        }
+    }
+
     [LibraryImport(LibraryName, EntryPoint = "nopemusic_library_remove_track")]
     internal static partial int LibraryRemoveTrack(IntPtr library, ulong trackId);
 

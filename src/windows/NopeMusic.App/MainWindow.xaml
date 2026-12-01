@@ -55,6 +55,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <Button x:Name="ScanButton"
@@ -73,14 +74,21 @@
                             VerticalAlignment="Center"
                             AutomationProperties.AutomationId="SearchBox" />
 
+            <ComboBox x:Name="SortCombo"
+                      Grid.Column="2"
+                      MinWidth="132"
+                      VerticalAlignment="Center"
+                      SelectionChanged="OnSortChanged"
+                      AutomationProperties.AutomationId="SortCombo" />
+
             <TextBlock x:Name="CountText"
-                       Grid.Column="2"
+                       Grid.Column="3"
                        Style="{StaticResource CaptionTextBlockStyle}"
                        VerticalAlignment="Center"
                        Margin="4,0" />
 
             <Button x:Name="SettingsButton"
-                    Grid.Column="3"
+                    Grid.Column="4"
                     AutomationProperties.AutomationId="SettingsButton">
                 <FontIcon Glyph="&#xE713;" FontSize="16" />
                 <Button.Flyout>
@@ -106,7 +114,7 @@
             </Button>
 
             <Button x:Name="MiniButton"
-                    Grid.Column="4"
+                    Grid.Column="5"
                     Click="OnMiniClicked"
                     AutomationProperties.AutomationId="MiniButton">
                 <FontIcon Glyph="&#xE8A7;" FontSize="16" />

@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer _timer;
     private readonly DispatcherQueueTimer _searchTimer;
     private readonly DispatcherQueueTimer _saveTimer;
+    private readonly DispatcherQueueTimer _refreshTimer;
     private int _lastUiState = -1;
 
     private AlbumItem? _albumFilter;
@@ -58,6 +59,7 @@ public sealed partial class MainWindow : Window
     private int _lyricIndex = -1;
     private readonly List<string> _queuePaths = new();
     private int _queueIndex = -1;
+    private int _sortMode;
     // Stays true until the constructor has finished wiring fields; XAML loads
     // Slider values before the constructor body runs.
     private bool _suppressUi = true;
@@ -101,7 +103,7 @@ public sealed partial class MainWindow : Window
         _timer.Start();
 
         _searchTimer = DispatcherQueue.CreateTimer();
-        _searchTimer.Interval = TimeSpan.FromMilliseconds(250);
+        _searchTimer.Interval = TimeSpan.FromMilliseconds(120);
         _searchTimer.IsRepeating = false;
         _searchTimer.Tick += (_, _) =>
         {
@@ -117,6 +119,12 @@ public sealed partial class MainWindow : Window
             _saveTimer.Stop();
             _settings.Save(_settings.Current);
         };
+
+        _refreshTimer = DispatcherQueue.CreateTimer();
+        _refreshTimer.Interval = TimeSpan.FromMinutes(5);
+        _refreshTimer.IsRepeating = true;
+        _refreshTimer.Tick += OnRefreshTick;
+        _refreshTimer.Start();
 
         if (_player is not null)
         {
@@ -260,6 +268,7 @@ public sealed partial class MainWindow : Window
         VolumeSlider.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         ScanButtonText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         CountText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        SortCombo.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         PlayerCover.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -365,6 +374,15 @@ public sealed partial class MainWindow : Window
             _localization.T("mode_all"),
             _localization.T("mode_shuffle")
         }, _settings.Current.RepeatMode);
+
+        RebuildCombo(SortCombo, new[]
+        {
+            _localization.T("sort_title"),
+            _localization.T("sort_artist"),
+            _localization.T("sort_album"),
+            _localization.T("sort_duration")
+        }, _sortMode);
+        SetName(SortCombo, "sort");
 
         _suppressUi = previousSuppress;
 
@@ -494,6 +512,7 @@ public sealed partial class MainWindow : Window
                 Contains(track.Album, term));
         }
 
+        query = ApplySort(query);
         var selectedPath = (TrackList.SelectedItem as TrackItem)?.Path;
 
         // Swap the whole source in one assignment instead of adding rows one by
@@ -697,6 +716,21 @@ public sealed partial class MainWindow : Window
         _app.Log?.Info("shell: cancel scan requested");
     }
 
+    private void OnRefreshTick(DispatcherQueueTimer sender, object args)
+    {
+        if (_scanning || _scanVisible)
+        {
+            return;
+        }
+        var root = _settings.Current.LastScanRoot;
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+        {
+            return;
+        }
+        _app.Log?.Info("shell: periodic library refresh");
+        _ = ScanRootAsync(root, silent: true);
+    }
+
     private void OnFolderChanged()
     {
         if (_scanning)
@@ -710,6 +744,40 @@ public sealed partial class MainWindow : Window
             _ = ScanRootAsync(root, silent: true);
         }
     }
+
+    private void OnSortChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUi)
+        {
+            return;
+        }
+        _sortMode = Math.Clamp(SortCombo.SelectedIndex, 0, 3);
+        RefreshVisibleTracks();
+    }
+
+    private IOrderedEnumerable<TrackItem> ApplySort(IEnumerable<TrackItem> query) =>
+        _sortMode switch
+        {
+            1 => query.OrderBy(track => track.Artist,
+                               StringComparer.CurrentCultureIgnoreCase)
+                      .ThenBy(track => track.Album,
+                              StringComparer.CurrentCultureIgnoreCase)
+                      .ThenBy(track => track.DisplayTitle,
+                              StringComparer.CurrentCultureIgnoreCase),
+            2 => query.OrderBy(track => track.Album,
+                               StringComparer.CurrentCultureIgnoreCase)
+                      .ThenBy(track => track.Artist,
+                              StringComparer.CurrentCultureIgnoreCase)
+                      .ThenBy(track => track.DisplayTitle,
+                              StringComparer.CurrentCultureIgnoreCase),
+            3 => query.OrderBy(track => track.DurationMs)
+                      .ThenBy(track => track.DisplayTitle,
+                              StringComparer.CurrentCultureIgnoreCase),
+            _ => query.OrderBy(track => track.DisplayTitle,
+                               StringComparer.CurrentCultureIgnoreCase)
+                      .ThenBy(track => track.Artist,
+                              StringComparer.CurrentCultureIgnoreCase)
+        };
 
     private void OnSearchTextChanged(AutoSuggestBox sender,
                                      AutoSuggestBoxTextChangedEventArgs args)
@@ -953,7 +1021,8 @@ public sealed partial class MainWindow : Window
 
     private void RestoreQueue()
     {
-        if (_player is null)
+        if (_player is null || _player.HasQueue || _player.State != 0 ||
+            _queuePaths.Count > 0)
         {
             return;
         }
@@ -1516,6 +1585,7 @@ public sealed partial class MainWindow : Window
         _timer.Stop();
         _searchTimer.Stop();
         _saveTimer.Stop();
+        _refreshTimer.Stop();
         _monitor.Dispose();
 
         if (_player is not null)

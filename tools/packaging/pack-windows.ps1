@@ -128,6 +128,14 @@ if (-not (Test-Path -LiteralPath (Join-Path $payload "NopeMusic.App.exe"))) {
 function New-NsiScript {
   param([string]$Kind, [string]$Path, [string]$OutFile)
 
+  $extensions = @(".mp3", ".flac", ".wav", ".m4a", ".ogg", ".opus", ".aac")
+  $associationLines = ($extensions | ForEach-Object {
+    '  WriteRegStr HKCU "Software\Classes\{0}\OpenWithProgids" "NopeMusic.AudioFile" ""' -f $_
+  }) -join "`n"
+  $unassociationLines = ($extensions | ForEach-Object {
+    '  DeleteRegValue HKCU "Software\Classes\{0}\OpenWithProgids" "NopeMusic.AudioFile"' -f $_
+  }) -join "`n"
+
   $compression = "SetCompressor /SOLID lzma"
   $common = @"
 Unicode true
@@ -157,6 +165,11 @@ Section "Install"
   File /r "$payload\*"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\NopeMusic" "DisplayName" "NopeMusic $version"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\NopeMusic" "UninstallString" '"`$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "Software\Classes\NopeMusic.AudioFile" "" "NopeMusic audio file"
+  WriteRegStr HKCU "Software\Classes\NopeMusic.AudioFile\DefaultIcon" "" '"`$INSTDIR\NopeMusic.App.exe",0'
+  WriteRegStr HKCU "Software\Classes\NopeMusic.AudioFile\shell\open\command" "" '"`$INSTDIR\NopeMusic.App.exe" "%1"'
+  WriteRegStr HKCU "Software\Classes\Applications\NopeMusic.App.exe\shell\open\command" "" '"`$INSTDIR\NopeMusic.App.exe" "%1"'
+$associationLines
   WriteUninstaller "`$INSTDIR\Uninstall.exe"
 SectionEnd
 
@@ -164,6 +177,9 @@ Section "Uninstall"
   Delete "`$INSTDIR\Uninstall.exe"
   RMDir /r "`$INSTDIR"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\NopeMusic"
+  DeleteRegKey HKCU "Software\Classes\NopeMusic.AudioFile"
+  DeleteRegKey HKCU "Software\Classes\Applications\NopeMusic.App.exe"
+$unassociationLines
 SectionEnd
 "@
   } else {

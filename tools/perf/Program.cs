@@ -63,14 +63,23 @@ internal static class Program
 
         var mode = args[0];
         var executable = Path.GetFullPath(args[1]);
-        var seconds = int.Parse(args[2], CultureInfo.InvariantCulture);
         var timeout = int.Parse(args[3], CultureInfo.InvariantCulture);
+        // select mode takes a zero based tab index and a dwell time.
+        var tab = mode == "select"
+            ? int.Parse(args[2], CultureInfo.InvariantCulture)
+            : 0;
+        var dwell = mode == "select"
+            ? int.Parse(args[3], CultureInfo.InvariantCulture)
+            : 0;
+        var seconds = mode == "select"
+            ? 0
+            : int.Parse(args[2], CultureInfo.InvariantCulture);
 
         if (!File.Exists(executable))
         {
             return Fail(mode, $"app not found: {executable}");
         }
-        if (mode is not ("cold" or "play" or "layout"))
+        if (mode is not ("cold" or "play" or "layout" or "select"))
         {
             return Fail(mode, $"unknown mode: {mode}");
         }
@@ -82,12 +91,74 @@ internal static class Program
                 "cold" => RunCold(executable, seconds, timeout),
                 "play" => RunPlay(executable, seconds, timeout),
                 "layout" => RunLayout(executable, timeout),
+                "select" => RunSelect(executable, tab, dwell),
                 _ => Fail(mode, $"unknown mode: {mode}")
             };
         }
         catch (Exception exception)
         {
             return Fail(mode, exception.Message);
+        }
+    }
+
+    // Selects a tab and keeps the window open long enough for an external
+    // screenshot to be taken, then closes it.
+    private static int RunSelect(string executable, int tab, int dwellSeconds)
+    {
+        using var process = Start(executable);
+        if (process is null)
+        {
+            return Fail("select", "process did not start");
+        }
+
+        try
+        {
+            var window = WaitForWindow(process, 60);
+            if (window is null)
+            {
+                return Fail("select", "main window not found");
+            }
+            if (WaitForElement(window, "TrackList", 60) is null)
+            {
+                return Fail("select", "track list missing");
+            }
+
+            var selected = false;
+            var index = 0;
+            var tabs = window.FindAll(TreeScope.Descendants,
+                new PropertyCondition(AutomationElement.ControlTypeProperty,
+                                      ControlType.TabItem));
+            foreach (AutomationElement element in tabs)
+            {
+                if (index != tab)
+                {
+                    ++index;
+                    continue;
+                }
+                if (element.TryGetCurrentPattern(SelectionItemPattern.Pattern,
+                                                 out var pattern) &&
+                    pattern is SelectionItemPattern item)
+                {
+                    item.Select();
+                    selected = true;
+                }
+                break;
+            }
+            if (!selected)
+            {
+                return Fail("select", $"tab index not found: {tab}");
+            }
+
+            Thread.Sleep(Math.Max(dwellSeconds, 1) * 1000);
+            WriteJson("select");
+            Add("tab", tab);
+            Add("ok", true);
+            Flush();
+            return 0;
+        }
+        finally
+        {
+            Kill(process);
         }
     }
 

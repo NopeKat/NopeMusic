@@ -39,7 +39,7 @@ public sealed class TrackItem : INotifyPropertyChanged
     public Visibility PlayingVisibility =>
         _isPlaying ? Visibility.Visible : Visibility.Collapsed;
 
-    public BitmapImage? CoverSource => CoverImageCache.Get(CoverFile);
+    public BitmapImage? CoverSource => CoverImageCache.Get(CoverFile, thumbnail: true);
 
     public string DisplayTitle =>
         string.IsNullOrWhiteSpace(Title) ? System.IO.Path.GetFileName(Path) : Title;

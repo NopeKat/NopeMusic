@@ -12,7 +12,7 @@ public sealed class AlbumItem
     public ulong TrackCount { get; init; }
     public long Year { get; init; }
 
-    public BitmapImage? CoverSource => CoverImageCache.Get(CoverFile);
+    public BitmapImage? CoverSource => CoverImageCache.Get(CoverFile, thumbnail: true);
 
     public string DisplayArtist =>
         string.IsNullOrWhiteSpace(AlbumArtist)

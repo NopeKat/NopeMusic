@@ -8,6 +8,7 @@ public sealed class LocalizationService
     private static readonly Dictionary<string, string> Chinese = new()
     {
         ["scan"] = "选择文件夹并扫描",
+        ["search"] = "搜索",
         ["search_placeholder"] = "搜索标题、艺术家或专辑",
         ["tracks"] = "曲目",
         ["albums"] = "专辑",
@@ -36,6 +37,7 @@ public sealed class LocalizationService
         ["status_scan_done"] = "扫描完成：新增 {0}，更新 {1}，跳过 {2}，缺失 {3}",
         ["status_scan_failed"] = "扫描失败：{0}",
         ["status_scanning_count"] = "正在扫描… 已检查 {0} 个文件",
+        ["status_scanning_progress"] = "正在扫描… {0} / {1} 个文件",
         ["status_scan_cancelled"] = "扫描已取消",
         ["status_remove_failed"] = "从库移除失败：{0}",
         ["status_removed"] = "已从媒体库移除 {0} 首",
@@ -55,7 +57,11 @@ public sealed class LocalizationService
         ["previous_track"] = "上一首",
         ["exit_app"] = "退出",
         ["now_playing"] = "正在播放",
-        ["volume"] = "音量"
+        ["volume"] = "音量",
+        ["mute"] = "静音",
+        ["unmute"] = "取消静音",
+        ["play_mode"] = "播放模式",
+        ["seek"] = "播放进度"
     };
 
     private static readonly Dictionary<string, string> English = new()
@@ -89,6 +95,7 @@ public sealed class LocalizationService
         ["status_scan_done"] = "Scan finished: {0} added, {1} updated, {2} skipped, {3} missing",
         ["status_scan_failed"] = "Scan failed: {0}",
         ["status_scanning_count"] = "Scanning… {0} files checked",
+        ["status_scanning_progress"] = "Scanning… {0} of {1} files",
         ["status_scan_cancelled"] = "Scan cancelled",
         ["status_remove_failed"] = "Remove from library failed: {0}",
         ["status_removed"] = "Removed {0} tracks from the library",
@@ -108,7 +115,11 @@ public sealed class LocalizationService
         ["previous_track"] = "Previous track",
         ["exit_app"] = "Exit",
         ["now_playing"] = "Now playing",
-        ["volume"] = "Volume"
+        ["volume"] = "Volume",
+        ["mute"] = "Mute",
+        ["unmute"] = "Unmute",
+        ["play_mode"] = "Play mode",
+        ["seek"] = "Playback position"
     };
 
     private LocalizationService() { }

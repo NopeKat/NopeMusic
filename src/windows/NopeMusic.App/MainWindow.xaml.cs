@@ -5,12 +5,15 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using NopeMusic.App.Models;
 using NopeMusic.App.Native;
@@ -56,6 +59,8 @@ public sealed partial class MainWindow : Window
     private bool _scanning;
     private bool _scanVisible;
     private bool _pendingRescan;
+    private TrackItem? _playingTrack;
+    private long _scanTotal;
     private bool _ready;
     private bool _prepared;
     private bool _geometryApplied;
@@ -70,6 +75,8 @@ public sealed partial class MainWindow : Window
         _library = app.Library;
         _player = app.Player;
         Title = "NopeMusic";
+        ConfigureTitleBar();
+        TryEnableMica();
 
         TrackList.ItemsSource = _visibleTracks;
         AlbumGrid.ItemsSource = _albums;
@@ -117,6 +124,12 @@ public sealed partial class MainWindow : Window
         ApplyLanguage();
         ApplyTheme();
         ApplyPlayerSettings();
+
+        // The strip below the toolbar only exists when there is something in
+        // it; watching the text keeps the many existing assignments in sync.
+        StatusText.RegisterPropertyChangedCallback(
+            TextBlock.TextProperty, (_, _) => UpdateInfoBar());
+        UpdateInfoBar();
 
         if (NativeMethods.AbiVersionString() != ExpectedAbi)
         {
@@ -183,6 +196,7 @@ public sealed partial class MainWindow : Window
         _player?.SetVolume(_settings.Current.Volume);
         _player?.SetMuted(_settings.Current.Muted);
         _player?.SetRepeatMode(_settings.Current.RepeatMode);
+        UpdateMuteButton();
     }
 
     private void ApplyTheme()
@@ -195,28 +209,112 @@ public sealed partial class MainWindow : Window
         };
     }
 
+    // The shell draws its own title bar so Mica can run edge to edge; the
+    // system caption buttons stay where the user expects them, so the drag
+    // region is inset by whatever the caption buttons need.
+    private void ConfigureTitleBar()
+    {
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(TitleBar);
+
+        var titleBar = AppWindow.TitleBar;
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        TitleBar.Padding = new Thickness(
+            16, 0, Math.Max(16, titleBar.RightInset + 8), 0);
+    }
+
+    private void TryEnableMica()
+    {
+        try
+        {
+            SystemBackdrop = new MicaBackdrop();
+        }
+        catch
+        {
+            // Windows 10 has no Mica controller; the window keeps its solid
+            // background and everything else still works.
+        }
+    }
+
+    private void SetName(DependencyObject element, string key) =>
+        AutomationProperties.SetName(element, _localization.T(key));
+
+    private void UpdateMuteButton()
+    {
+        var muted = _settings.Current.Muted;
+        MuteIcon.Glyph = muted ? "\uE74F" : "\uE767";
+        var name = _localization.T(muted ? "unmute" : "mute");
+        ToolTipService.SetToolTip(MuteButton, name);
+        AutomationProperties.SetName(MuteButton, name);
+    }
+
+    private void OnMuteClicked(object sender, RoutedEventArgs e)
+    {
+        _settings.Current.Muted = !_settings.Current.Muted;
+        _player?.SetMuted(_settings.Current.Muted);
+        UpdateMuteButton();
+        QueueSave();
+    }
+
+    // Status, filter and scan state share one strip; it collapses so an idle
+    // window keeps no empty band under the toolbar.
+    private void UpdateInfoBar()
+    {
+        var busy = _scanVisible || !string.IsNullOrEmpty(StatusText.Text);
+        var filtered = _albumFilter is not null || _artistFilter is not null;
+        InfoBar.Visibility = busy || filtered
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
     private void ApplyLanguage()
     {
         var previousSuppress = _suppressUi;
         _suppressUi = true;
 
-        ScanButton.Content = _localization.T("scan");
+        AppTitle.Text = "NopeMusic";
+        ScanButtonText.Text = _localization.T("scan");
         SearchBox.PlaceholderText = _localization.T("search_placeholder");
         TracksPage.Header = _localization.T("tracks");
         AlbumsPage.Header = _localization.T("albums");
         ArtistsPage.Header = _localization.T("artists");
-        ClearFilterButton.Content = _localization.T("clear_filter");
-        CancelScanButton.Content = _localization.T("cancel_scan");
+        ClearFilterText.Text = _localization.T("clear_filter");
+        CancelScanText.Text = _localization.T("cancel_scan");
         PlaySelectedMenuItem.Text = _localization.T("play_selected");
         RevealMenuItem.Text = _localization.T("reveal_in_explorer");
         RemoveMenuItem.Text = _localization.T("remove_from_library");
-        ToolTipService.SetToolTip(SettingsButton, _localization.T("settings"));
-        ToolTipService.SetToolTip(MiniButton, _localization.T("mini_player"));
-        ToolTipService.SetToolTip(PlayPauseButton, _localization.T("play_pause"));
         ThemeLabel.Text = _localization.T("theme");
         LanguageLabel.Text = _localization.T("language");
         AppInfo.Text =
             $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersionString()}";
+
+        ToolTipService.SetToolTip(SettingsButton, _localization.T("settings"));
+        ToolTipService.SetToolTip(MiniButton, _localization.T("mini_player"));
+        ToolTipService.SetToolTip(PlayPauseButton, _localization.T("play_pause"));
+        ToolTipService.SetToolTip(PreviousButton, _localization.T("previous_track"));
+        ToolTipService.SetToolTip(NextButton, _localization.T("next_track"));
+        ToolTipService.SetToolTip(VolumeSlider, _localization.T("volume"));
+        ToolTipService.SetToolTip(ModeCombo, _localization.T("play_mode"));
+        UpdateMuteButton();
+
+        // Icon buttons carry no text of their own, so the accessible name has
+        // to be set explicitly or a screen reader only says "button".
+        SetName(ScanButton, "scan");
+        SetName(SearchBox, "search");
+        SetName(SettingsButton, "settings");
+        SetName(MiniButton, "mini_player");
+        SetName(PlayPauseButton, "play_pause");
+        SetName(PreviousButton, "previous_track");
+        SetName(NextButton, "next_track");
+        SetName(VolumeSlider, "volume");
+        SetName(ModeCombo, "play_mode");
+        SetName(PositionSlider, "seek");
+        SetName(ClearFilterButton, "clear_filter");
+        SetName(CancelScanButton, "cancel_scan");
+        SetName(TrackList, "tracks");
+        SetName(AlbumGrid, "albums");
+        SetName(ArtistList, "artists");
 
         RebuildCombo(ThemeCombo, new[]
         {
@@ -404,11 +502,13 @@ public sealed partial class MainWindow : Window
         {
             FilterText.Text = string.Empty;
             ClearFilterButton.Visibility = Visibility.Collapsed;
+            UpdateInfoBar();
             return;
         }
         var name = _albumFilter?.Name ?? _artistFilter ?? string.Empty;
         FilterText.Text = _localization.T("filter_label", name);
         ClearFilterButton.Visibility = Visibility.Visible;
+        UpdateInfoBar();
     }
 
     private void OnFirstActivated(object sender, WindowActivatedEventArgs args)
@@ -467,8 +567,13 @@ public sealed partial class MainWindow : Window
         {
             ScanButton.IsEnabled = false;
             StatusText.Text = _localization.T("status_scanning");
+            _scanTotal = await CountAudioFilesAsync(root);
+            ScanProgress.IsIndeterminate = _scanTotal <= 0;
+            ScanProgress.Maximum = Math.Max(1, _scanTotal);
+            ScanProgress.Value = 0;
             ScanProgress.Visibility = Visibility.Visible;
             CancelScanButton.Visibility = Visibility.Visible;
+            UpdateInfoBar();
         }
 
         try
@@ -500,7 +605,9 @@ public sealed partial class MainWindow : Window
             _scanVisible = false;
             ScanButton.IsEnabled = true;
             ScanProgress.Visibility = Visibility.Collapsed;
+            ScanProgress.IsIndeterminate = false;
             CancelScanButton.Visibility = Visibility.Collapsed;
+            UpdateInfoBar();
             _monitor.Resume();
             if (_pendingRescan)
             {
@@ -509,6 +616,33 @@ public sealed partial class MainWindow : Window
             }
         }
     }
+
+    // The core reports how many files it has looked at, not how many there
+    // are, so the shell counts the audio files first to show real progress.
+    private static Task<int> CountAudioFilesAsync(string root) => Task.Run(() =>
+    {
+        var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".mp3", ".flac", ".m4a", ".wav", ".ogg"
+        };
+        try
+        {
+            var count = 0;
+            foreach (var path in Directory.EnumerateFiles(
+                         root, "*", SearchOption.AllDirectories))
+            {
+                if (extensions.Contains(Path.GetExtension(path)))
+                {
+                    ++count;
+                }
+            }
+            return count;
+        }
+        catch
+        {
+            return 0;
+        }
+    });
 
     private void OnScanProgress(ulong scanned, string currentPath)
     {
@@ -520,7 +654,10 @@ public sealed partial class MainWindow : Window
         {
             if (_scanVisible)
             {
-                StatusText.Text = _localization.T("status_scanning_count", scanned);
+                ScanProgress.Value = Math.Min(scanned, (ulong)ScanProgress.Maximum);
+                StatusText.Text = _scanTotal > 0
+                    ? _localization.T("status_scanning_progress", scanned, _scanTotal)
+                    : _localization.T("status_scanning_count", scanned);
             }
         });
     }
@@ -545,7 +682,8 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    private void OnSearchTextChanged(AutoSuggestBox sender,
+                                     AutoSuggestBoxTextChangedEventArgs args)
     {
         if (_suppressUi)
         {
@@ -754,6 +892,7 @@ public sealed partial class MainWindow : Window
     private void OnTrackChanged(string path)
     {
         _currentTrack = FindTrack(path);
+        UpdatePlayingMarker(_currentTrack);
         if (_currentTrack is null)
         {
             CurrentTitle.Text = Path.GetFileName(path);
@@ -768,9 +907,34 @@ public sealed partial class MainWindow : Window
         _app.Smtc?.UpdateTrack(_currentTrack);
     }
 
+    // Marks the playing row and brings it into view without touching the
+    // selection, so a user picking other rows is not fought mid-playback.
+    private void UpdatePlayingMarker(TrackItem? track)
+    {
+        if (ReferenceEquals(_playingTrack, track))
+        {
+            return;
+        }
+        if (_playingTrack is not null)
+        {
+            _playingTrack.IsPlaying = false;
+        }
+        _playingTrack = track;
+        if (track is null)
+        {
+            return;
+        }
+        track.IsPlaying = true;
+        if (_visibleTracks.Contains(track))
+        {
+            TrackList.ScrollIntoView(track);
+        }
+    }
+
     private void OnQueueFinished()
     {
         _currentTrack = null;
+        UpdatePlayingMarker(null);
         PlayPauseButton.Content = new FontIcon { Glyph = "\uE768" };
         _app.Smtc?.SetState(0);
         PositionSlider.Value = 0;
@@ -844,8 +1008,6 @@ public sealed partial class MainWindow : Window
             _player.Play();
         }
     }
-
-    private void OnStopClicked(object sender, RoutedEventArgs e) => _player?.Stop();
 
     private void OnNextClicked(object sender, RoutedEventArgs e) => _player?.Next();
 

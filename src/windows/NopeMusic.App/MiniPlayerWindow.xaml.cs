@@ -1,6 +1,7 @@
 using System;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using NopeMusic.App.Models;
@@ -97,10 +98,14 @@ public sealed partial class MiniPlayerWindow : Window
     public void ApplyLanguage()
     {
         var localization = LocalizationService.Instance;
-        ShowMainButton.Content = localization.T("show_main");
         ToolTipService.SetToolTip(PreviousButton, localization.T("previous_track"));
         ToolTipService.SetToolTip(PlayPauseButton, localization.T("play_pause"));
         ToolTipService.SetToolTip(NextButton, localization.T("next_track"));
+        ToolTipService.SetToolTip(ShowMainButton, localization.T("show_main"));
+        AutomationProperties.SetName(PreviousButton, localization.T("previous_track"));
+        AutomationProperties.SetName(PlayPauseButton, localization.T("play_pause"));
+        AutomationProperties.SetName(NextButton, localization.T("next_track"));
+        AutomationProperties.SetName(ShowMainButton, localization.T("show_main"));
         if (_current is null)
         {
             TitleText.Text = localization.T("not_playing");

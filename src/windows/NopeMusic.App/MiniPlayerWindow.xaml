@@ -39,16 +39,29 @@
         </Grid>
 
         <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
-            <Button x:Name="PreviousButton" Click="OnPreviousClicked">
-                <FontIcon Glyph="&#xE892;" />
+            <Button x:Name="PreviousButton"
+                    Click="OnPreviousClicked"
+                    AutomationProperties.AutomationId="MiniPreviousButton">
+                <FontIcon Glyph="&#xE892;" FontSize="14" />
             </Button>
-            <Button x:Name="PlayPauseButton" Click="OnPlayPauseClicked">
-                <FontIcon Glyph="&#xE768;" />
+            <Button x:Name="PlayPauseButton"
+                    Click="OnPlayPauseClicked"
+                    AutomationProperties.AutomationId="MiniPlayPauseButton">
+                <FontIcon Glyph="&#xE768;" FontSize="14" />
             </Button>
-            <Button x:Name="NextButton" Click="OnNextClicked">
-                <FontIcon Glyph="&#xE893;" />
+            <Button x:Name="NextButton"
+                    Click="OnNextClicked"
+                    AutomationProperties.AutomationId="MiniNextButton">
+                <FontIcon Glyph="&#xE893;" FontSize="14" />
             </Button>
-            <Button x:Name="ShowMainButton" Click="OnShowMainClicked" />
+            <Button x:Name="ShowMainButton"
+                    Click="OnShowMainClicked"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="10"
+                    AutomationProperties.AutomationId="ShowMainButton">
+                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+            </Button>
         </StackPanel>
     </Grid>
 </Window>

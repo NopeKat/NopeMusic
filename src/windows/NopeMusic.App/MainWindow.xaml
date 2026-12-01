@@ -8,8 +8,6 @@
     mc:Ignorable="d">
 
     <Grid x:Name="RootGrid"
-          Padding="16"
-          RowSpacing="12"
           AllowDrop="True"
           DragOver="OnDragOver"
           Drop="OnDrop">
@@ -25,15 +23,34 @@
 
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" ColumnSpacing="12">
+        <!-- Title bar: extends into the caption area, Mica shows through. -->
+        <Grid x:Name="TitleBar"
+              Grid.Row="0"
+              Height="40"
+              Padding="16,0"
+              ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <FontIcon Glyph="&#xE8D6;" FontSize="14" />
+            <TextBlock x:Name="AppTitle"
+                       Grid.Column="1"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       VerticalAlignment="Center" />
+        </Grid>
+
+        <!-- Toolbar -->
+        <Grid Grid.Row="1" Padding="16,8,16,8" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -41,80 +58,118 @@
 
             <Button x:Name="ScanButton"
                     Click="OnScanClicked"
-                    AutomationProperties.AutomationId="ScanButton" />
+                    AutomationProperties.AutomationId="ScanButton">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                    <TextBlock x:Name="ScanButtonText" />
+                </StackPanel>
+            </Button>
 
-            <TextBox x:Name="SearchBox"
-                     Grid.Column="1"
-                     TextChanged="OnSearchTextChanged"
-                     VerticalAlignment="Center"
-                     AutomationProperties.AutomationId="SearchBox" />
+            <AutoSuggestBox x:Name="SearchBox"
+                            Grid.Column="1"
+                            QueryIcon="Find"
+                            TextChanged="OnSearchTextChanged"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="SearchBox" />
 
-            <StackPanel Grid.Column="2"
-                        Orientation="Horizontal"
-                        Spacing="12"
-                        VerticalAlignment="Center">
-                <TextBlock x:Name="StatusText"
-                           AutomationProperties.AutomationId="StatusText"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           TextTrimming="CharacterEllipsis"
-                           MaxWidth="280" />
-                <TextBlock x:Name="CountText"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <ProgressBar x:Name="ScanProgress"
-                             Width="100"
-                             IsIndeterminate="True"
-                             Visibility="Collapsed"
-                             VerticalAlignment="Center" />
-                <Button x:Name="CancelScanButton"
-                        Click="OnCancelScanClicked"
-                        Visibility="Collapsed"
-                        AutomationProperties.AutomationId="CancelScanButton" />
-            </StackPanel>
+            <TextBlock x:Name="CountText"
+                       Grid.Column="2"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       VerticalAlignment="Center"
+                       Margin="4,0" />
 
-            <StackPanel Grid.Column="3"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
-                <TextBlock x:Name="FilterText"
-                           VerticalAlignment="Center"
-                           FontSize="12"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <Button x:Name="ClearFilterButton"
-                        Click="OnClearFilterClicked"
-                        Visibility="Collapsed" />
-            </StackPanel>
-
-            <Button x:Name="SettingsButton" Grid.Column="4">
-                <FontIcon Glyph="&#xE713;" />
+            <Button x:Name="SettingsButton"
+                    Grid.Column="3"
+                    AutomationProperties.AutomationId="SettingsButton">
+                <FontIcon Glyph="&#xE713;" FontSize="16" />
                 <Button.Flyout>
                     <Flyout x:Name="SettingsFlyout" Placement="Bottom">
-                        <StackPanel Spacing="10" MinWidth="240">
-                            <TextBlock x:Name="ThemeLabel" />
+                        <StackPanel Spacing="12" MinWidth="248">
+                            <TextBlock x:Name="ThemeLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <ComboBox x:Name="ThemeCombo"
                                       HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnThemeChanged" />
-                            <TextBlock x:Name="LanguageLabel" />
+                                      SelectionChanged="OnThemeChanged"
+                                      AutomationProperties.AutomationId="ThemeCombo" />
+                            <TextBlock x:Name="LanguageLabel"
+                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <ComboBox x:Name="LanguageCombo"
                                       HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnLanguageChanged" />
+                                      SelectionChanged="OnLanguageChanged"
+                                      AutomationProperties.AutomationId="LanguageCombo" />
                             <TextBlock x:Name="AppInfo"
-                                       FontSize="12"
-                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                       Style="{StaticResource CaptionTextBlockStyle}" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>
             </Button>
 
-            <Button x:Name="MiniButton" Grid.Column="5" Click="OnMiniClicked">
-                <FontIcon Glyph="&#xE8A7;" />
+            <Button x:Name="MiniButton"
+                    Grid.Column="4"
+                    Click="OnMiniClicked"
+                    AutomationProperties.AutomationId="MiniButton">
+                <FontIcon Glyph="&#xE8A7;" FontSize="16" />
             </Button>
         </Grid>
 
-        <Pivot Grid.Row="1" x:Name="MainPivot">
+        <!-- Info bar: only takes space when there is something to say. -->
+        <Grid x:Name="InfoBar"
+              Grid.Row="2"
+              Padding="16,0,16,8"
+              ColumnSpacing="8"
+              Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock x:Name="FilterText"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       VerticalAlignment="Center" />
+
+            <Button x:Name="ClearFilterButton"
+                    Grid.Column="1"
+                    Click="OnClearFilterClicked"
+                    Padding="8,2"
+                    Visibility="Collapsed"
+                    AutomationProperties.AutomationId="ClearFilterButton">
+                <TextBlock x:Name="ClearFilterText"
+                           Style="{StaticResource CaptionTextBlockStyle}" />
+            </Button>
+
+            <TextBlock x:Name="StatusText"
+                       Grid.Column="2"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis"
+                       AutomationProperties.AutomationId="StatusText" />
+
+            <StackPanel Grid.Column="3"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                <ProgressBar x:Name="ScanProgress"
+                             Width="160"
+                             Height="2"
+                             Minimum="0"
+                             Maximum="1"
+                             Value="0"
+                             Visibility="Collapsed"
+                             VerticalAlignment="Center" />
+                <Button x:Name="CancelScanButton"
+                        Click="OnCancelScanClicked"
+                        Padding="8,2"
+                        Visibility="Collapsed"
+                        AutomationProperties.AutomationId="CancelScanButton">
+                    <TextBlock x:Name="CancelScanText"
+                               Style="{StaticResource CaptionTextBlockStyle}" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Pivot Grid.Row="3" x:Name="MainPivot" Margin="16,0,16,8">
             <PivotItem x:Name="TracksPage">
                 <ListView x:Name="TrackList"
                           SelectionMode="Extended"
@@ -133,24 +188,47 @@
                     </ListView.ContextFlyout>
                     <ListView.ItemTemplate>
                         <DataTemplate>
-                            <Grid ColumnSpacing="12" Padding="0,6">
+                            <Grid ColumnSpacing="12" Padding="0,8">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
+
+                                <Border Width="40"
+                                        Height="40"
+                                        CornerRadius="4"
+                                        Background="{ThemeResource ControlFillColorDefaultBrush}"
+                                        VerticalAlignment="Center">
+                                    <Image Source="{Binding CoverSource}"
+                                           Stretch="UniformToFill" />
+                                </Border>
+
+                                <StackPanel Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Spacing="2">
                                     <TextBlock Text="{Binding DisplayTitle}"
-                                               FontWeight="SemiBold"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock Text="{Binding DisplaySubtitle}"
-                                               FontSize="12"
-                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
                                                TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
-                                <TextBlock Grid.Column="1"
+
+                                <FontIcon Grid.Column="2"
+                                          Glyph="&#xE93E;"
+                                          FontSize="12"
+                                          VerticalAlignment="Center"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                          Visibility="{Binding PlayingVisibility}" />
+
+                                <TextBlock Grid.Column="3"
                                            Text="{Binding DurationText}"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
                                            VerticalAlignment="Center"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           MinWidth="40"
+                                           TextAlignment="Right" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -164,24 +242,24 @@
                           AutomationProperties.AutomationId="AlbumGrid">
                     <GridView.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Width="160" Spacing="6" Margin="0,0,12,12">
-                                <Border Height="120"
+                            <StackPanel Width="160" Spacing="4" Margin="0,0,12,16">
+                                <Border Height="160"
                                         CornerRadius="4"
                                         Background="{ThemeResource ControlFillColorDefaultBrush}">
-                                    <Image Source="{Binding CoverSource}" Stretch="UniformToFill" />
+                                    <Image Source="{Binding CoverSource}"
+                                           Stretch="UniformToFill" />
                                 </Border>
                                 <TextBlock Text="{Binding Name}"
-                                           FontWeight="SemiBold"
+                                           Style="{StaticResource BodyTextBlockStyle}"
                                            TextTrimming="CharacterEllipsis"
-                                           MaxLines="1" />
+                                           MaxLines="1"
+                                           Margin="0,4,0,0" />
                                 <TextBlock Text="{Binding DisplayArtist}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
                                            TextTrimming="CharacterEllipsis"
                                            MaxLines="1" />
                                 <TextBlock Text="{Binding CountText}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Style="{StaticResource CaptionTextBlockStyle}" />
                             </StackPanel>
                         </DataTemplate>
                     </GridView.ItemTemplate>
@@ -201,10 +279,11 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="{Binding DisplayName}"
+                                           Style="{StaticResource BodyTextBlockStyle}"
                                            TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Column="1"
                                            Text="{Binding CountText}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                           Style="{StaticResource CaptionTextBlockStyle}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -212,92 +291,134 @@
             </PivotItem>
         </Pivot>
 
-        <Border Grid.Row="2"
+        <!-- Player bar -->
+        <Border Grid.Row="4"
+                Margin="16,0,16,16"
                 Padding="12"
                 CornerRadius="8"
                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-            <Grid ColumnSpacing="16">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <Grid RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <Border Width="64"
-                        Height="64"
-                        CornerRadius="4"
-                        Background="{ThemeResource ControlFillColorDefaultBrush}">
-                    <Image x:Name="CoverImage" Stretch="UniformToFill" />
-                </Border>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                    <TextBlock x:Name="CurrentTitle"
-                               FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis"
-                               AutomationProperties.AutomationId="CurrentTitle" />
-                    <TextBlock x:Name="CurrentArtist"
-                               FontSize="12"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                               TextTrimming="CharacterEllipsis" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Slider x:Name="PositionSlider"
-                                Grid.Column="0"
+                    <Border Width="56"
+                            Height="56"
+                            CornerRadius="4"
+                            Background="{ThemeResource ControlFillColorDefaultBrush}">
+                        <Image x:Name="CoverImage" Stretch="UniformToFill" />
+                    </Border>
+
+                    <StackPanel Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Spacing="2">
+                        <TextBlock x:Name="CurrentTitle"
+                                   Style="{StaticResource BodyStrongTextBlockStyle}"
+                                   TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.AutomationId="CurrentTitle" />
+                        <TextBlock x:Name="CurrentArtist"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2"
+                                Orientation="Horizontal"
+                                Spacing="4"
+                                VerticalAlignment="Center">
+                        <Button x:Name="PreviousButton"
+                                Click="OnPreviousClicked"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="10"
+                                AutomationProperties.AutomationId="PreviousButton">
+                            <FontIcon Glyph="&#xE892;" FontSize="16" />
+                        </Button>
+                        <Button x:Name="PlayPauseButton"
+                                Click="OnPlayPauseClicked"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Width="44"
+                                Height="44"
+                                Padding="0"
+                                AutomationProperties.AutomationId="PlayPauseButton">
+                            <FontIcon Glyph="&#xE768;" FontSize="16" />
+                        </Button>
+                        <Button x:Name="NextButton"
+                                Click="OnNextClicked"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="10"
+                                AutomationProperties.AutomationId="NextButton">
+                            <FontIcon Glyph="&#xE893;" FontSize="16" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3"
+                                Orientation="Horizontal"
+                                Spacing="2"
+                                VerticalAlignment="Center">
+                        <Button x:Name="MuteButton"
+                                Click="OnMuteClicked"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Padding="8"
+                                AutomationProperties.AutomationId="MuteButton">
+                            <FontIcon x:Name="MuteIcon" Glyph="&#xE767;" FontSize="16" />
+                        </Button>
+                        <Slider x:Name="VolumeSlider"
+                                Width="96"
                                 Minimum="0"
-                                Maximum="1"
-                                ValueChanged="OnPositionChanged" />
-                        <TextBlock x:Name="PositionText"
-                                   Grid.Column="1"
-                                   VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Text="0:00"
-                                   AutomationProperties.AutomationId="PositionText" />
-                        <TextBlock x:Name="DurationText"
-                                   Grid.Column="2"
-                                   VerticalAlignment="Center"
-                                   FontSize="12"
-                                   Text="0:00" />
-                    </Grid>
-                </StackPanel>
+                                Maximum="100"
+                                Value="100"
+                                VerticalAlignment="Center"
+                                ValueChanged="OnVolumeChanged"
+                                AutomationProperties.AutomationId="VolumeSlider" />
+                    </StackPanel>
 
-                <StackPanel Grid.Column="2"
-                            Orientation="Horizontal"
-                            Spacing="4"
-                            VerticalAlignment="Center">
-                    <Button Click="OnPreviousClicked">
-                        <FontIcon Glyph="&#xE892;" />
-                    </Button>
-                    <Button x:Name="PlayPauseButton"
-                            Click="OnPlayPauseClicked"
-                            AutomationProperties.AutomationId="PlayPauseButton">
-                        <FontIcon Glyph="&#xE768;" />
-                    </Button>
-                    <Button Click="OnNextClicked">
-                        <FontIcon Glyph="&#xE893;" />
-                    </Button>
-                    <Button Click="OnStopClicked">
-                        <FontIcon Glyph="&#xE71A;" />
-                    </Button>
-                </StackPanel>
-
-                <StackPanel Grid.Column="3"
-                            Spacing="8"
-                            VerticalAlignment="Center"
-                            MinWidth="140">
-                    <Slider x:Name="VolumeSlider"
-                            Minimum="0"
-                            Maximum="100"
-                            Value="100"
-                            ValueChanged="OnVolumeChanged" />
                     <ComboBox x:Name="ModeCombo"
-                              HorizontalAlignment="Stretch"
-                              SelectionChanged="OnModeChanged" />
-                </StackPanel>
+                              Grid.Column="4"
+                              Width="120"
+                              VerticalAlignment="Center"
+                              SelectionChanged="OnModeChanged"
+                              AutomationProperties.AutomationId="ModeCombo" />
+                </Grid>
+
+                <Grid Grid.Row="1" ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PositionText"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               VerticalAlignment="Center"
+                               Text="0:00"
+                               MinWidth="40"
+                               AutomationProperties.AutomationId="PositionText" />
+                    <Slider x:Name="PositionSlider"
+                            Grid.Column="1"
+                            Minimum="0"
+                            Maximum="1"
+                            VerticalAlignment="Center"
+                            ValueChanged="OnPositionChanged"
+                            AutomationProperties.AutomationId="PositionSlider" />
+                    <TextBlock x:Name="DurationText"
+                               Grid.Column="2"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               VerticalAlignment="Center"
+                               Text="0:00"
+                               MinWidth="40"
+                               TextAlignment="Right" />
+                </Grid>
             </Grid>
         </Border>
     </Grid>

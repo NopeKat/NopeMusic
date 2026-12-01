@@ -1,10 +1,15 @@
 using System;
-using System.IO;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace NopeMusic.App.Models;
 
-public sealed class TrackItem
+public sealed class TrackItem : INotifyPropertyChanged
 {
+    private bool _isPlaying;
+
     public ulong Id { get; init; }
     public string Title { get; init; } = string.Empty;
     public string Artist { get; init; } = string.Empty;
@@ -12,6 +17,29 @@ public sealed class TrackItem
     public string Path { get; init; } = string.Empty;
     public string CoverFile { get; init; } = string.Empty;
     public long DurationMs { get; init; }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Drives the now playing marker in the list.</summary>
+    public bool IsPlaying
+    {
+        get => _isPlaying;
+        set
+        {
+            if (_isPlaying == value)
+            {
+                return;
+            }
+            _isPlaying = value;
+            Raise();
+            Raise(nameof(PlayingVisibility));
+        }
+    }
+
+    public Visibility PlayingVisibility =>
+        _isPlaying ? Visibility.Visible : Visibility.Collapsed;
+
+    public BitmapImage? CoverSource => CoverImageCache.Get(CoverFile);
 
     public string DisplayTitle =>
         string.IsNullOrWhiteSpace(Title) ? System.IO.Path.GetFileName(Path) : Title;
@@ -42,4 +70,7 @@ public sealed class TrackItem
                 : span.ToString(@"m\:ss");
         }
     }
+
+    private void Raise([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

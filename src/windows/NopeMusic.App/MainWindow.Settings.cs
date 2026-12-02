@@ -205,8 +205,20 @@ public sealed partial class MainWindow
 
     private void ApplyLanguage()
     {
-        var scope = _uiSuppress.Begin();
+        RunSuppressed(ApplyLanguageText);
 
+        if (_currentTrack is null)
+        {
+            CurrentTitle.Text = _localization.T("not_playing");
+        }
+        RebuildCollectionViews();
+        _app.Mini?.ApplyLanguage();
+    }
+
+    // Writes every localized string; the batch runs suppressed so the combo
+    // and slider handlers do not treat the new labels as user input.
+    private void ApplyLanguageText()
+    {
         // The caption is drawn by the strip over the TitleBar control, and it
         // never changes, so nothing to re-apply here.
         ScanButtonText.Text = _localization.T("scan");
@@ -318,17 +330,6 @@ public sealed partial class MainWindow
         ScanExcludesBox.Text = string.Join(Environment.NewLine,
                                            _settings.Current.ScanExcludes);
         RebuildScanRootsPanel();
-
-        // Released before the tail: it rebuilds the views and must run with the
-        // handlers active.
-        scope.Dispose();
-
-        if (_currentTrack is null)
-        {
-            CurrentTitle.Text = _localization.T("not_playing");
-        }
-        RebuildCollectionViews();
-        _app.Mini?.ApplyLanguage();
     }
 
     private static int ThemeIndex(string theme) => theme switch

@@ -179,6 +179,16 @@ public sealed partial class MainWindow : Window
 
     public TrackItem? CurrentTrack => _currentTrack;
 
+    /// <summary>Runs a batch of control writes with the change handlers
+    /// suppressed; the scope is released even when the batch throws.</summary>
+    private void RunSuppressed(Action action)
+    {
+        using (_uiSuppress.Begin())
+        {
+            action();
+        }
+    }
+
     public TrackItem? FindTrack(string path) =>
         _allTracks.FirstOrDefault(track =>
             string.Equals(track.Path, path, StringComparison.OrdinalIgnoreCase));

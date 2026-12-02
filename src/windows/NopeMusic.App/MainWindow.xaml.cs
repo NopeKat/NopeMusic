@@ -251,9 +251,14 @@ public sealed partial class MainWindow : Window
         // display instead would clamp a position saved on another monitor back
         // onto whichever display the window happened to be created on. A fresh
         // DIP point is handed over so the lookup is not skewed by the scaling.
-        var display = DisplayArea.GetFromPoint(
-            new PointInt32((int)(saved.X / scale), (int)(saved.Y / scale)),
-            DisplayAreaFallback.Nearest);
+        // Nearest happily returns a display that is no longer attached, so a
+        // rectangle saved on a disconnected monitor lands where the user cannot
+        // see it. Ask without a fallback: a hit means the point still belongs
+        // to an active display, a null answer means fall back to the primary.
+        var anchor = new PointInt32((int)(saved.X / scale),
+                                    (int)(saved.Y / scale));
+        var display = DisplayArea.GetFromPoint(anchor, DisplayAreaFallback.None)
+                      ?? DisplayArea.Primary;
 
         var work = display.WorkArea;
         var left = (int)Math.Round(work.X * scale);

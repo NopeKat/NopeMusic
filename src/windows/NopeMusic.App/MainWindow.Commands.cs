@@ -462,7 +462,7 @@ public sealed partial class MainWindow
                 if (_player.HasQueue)
                 {
                     _player.AppendQueue(files);
-                    _queuePaths.AddRange(files);
+                    _queue.Append(files);
                     UpdateNextTrack();
                     ScheduleQueueSave();
                     StatusText.Text = _localization.T("status_queued", files.Count);

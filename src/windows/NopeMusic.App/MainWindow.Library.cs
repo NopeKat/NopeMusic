@@ -102,53 +102,14 @@ public sealed partial class MainWindow
 
     private void RefreshVisibleTracks()
     {
-        IEnumerable<TrackItem> query = _allTracks;
-
-        if (!string.IsNullOrWhiteSpace(_searchText))
-        {
-            var term = _searchText.Trim();
-            query = query.Where(track =>
-                Contains(track.Title, term) ||
-                Contains(track.Artist, term) ||
-                Contains(track.Album, term));
-        }
-
-        // Smart lists are cheap because everything they need is already on the
-        // track rows: no extra query, no second load pass.
-        switch (_smartMode)
-        {
-            case 1:
-                query = query.OrderByDescending(track => track.AddedAt)
-                             .ThenByDescending(track => track.Id)
-                             .Take(200);
-                break;
-            case 2:
-                query = query.Where(track => track.PlayCount == 0);
-                break;
-            case 3:
-                query = query.Where(track =>
-                    track.BitsPerSample >= 24 || track.SampleRate >= 96000);
-                break;
-            case 4:
-                query = query.Where(track => IsLossless(track.Path));
-                break;
-        }
-
-        if (_smartMode != 1)
-        {
-            query = ApplySort(query);
-        }
         var selectedPath = (TrackList.SelectedItem as TrackItem)?.Path;
 
         // Swap the whole source in one assignment instead of adding rows one by
         // one: a 1万 track library spends about 0.1 s in CollectionChanged
         // notifications alone, and the list is rebuilt on every filter change
-        // anyway. The capacity hint also avoids the growth copies.
-        var visible = new List<TrackItem>(_allTracks.Count);
-        foreach (var track in query)
-        {
-            visible.Add(track);
-        }
+        // anyway.
+        var visible = TrackQuery.Filter(_allTracks, _searchText, _smartMode,
+                                        _sortMode);
         _visibleTracks = visible;
         TrackList.ItemsSource = visible;
 
@@ -161,25 +122,6 @@ public sealed partial class MainWindow
                 TrackList.SelectedItem = selected;
             }
         }
-    }
-
-    private static bool Contains(string value, string term) =>
-        !string.IsNullOrEmpty(value) &&
-        value.Contains(term, StringComparison.OrdinalIgnoreCase);
-
-    // Codec names are not stored on the row, but the extension is enough for
-    // the lossless bucket: mp3/ogg/aac/m4a are the lossy containers here.
-    private static bool IsLossless(string path)
-    {
-        if (string.IsNullOrEmpty(path))
-        {
-            return false;
-        }
-        var extension = Path.GetExtension(path);
-        return extension.Equals(".flac", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".wav", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".aiff", StringComparison.OrdinalIgnoreCase) ||
-               extension.Equals(".ape", StringComparison.OrdinalIgnoreCase);
     }
 
     private void OnSmartModeChanged(object sender, SelectionChangedEventArgs e)
@@ -201,30 +143,6 @@ public sealed partial class MainWindow
         _sortMode = Math.Clamp(SortCombo.SelectedIndex, 0, 3);
         RefreshVisibleTracks();
     }
-
-    private IOrderedEnumerable<TrackItem> ApplySort(IEnumerable<TrackItem> query) =>
-        _sortMode switch
-        {
-            1 => query.OrderBy(track => track.Artist,
-                               StringComparer.CurrentCultureIgnoreCase)
-                      .ThenBy(track => track.Album,
-                              StringComparer.CurrentCultureIgnoreCase)
-                      .ThenBy(track => track.DisplayTitle,
-                              StringComparer.CurrentCultureIgnoreCase),
-            2 => query.OrderBy(track => track.Album,
-                               StringComparer.CurrentCultureIgnoreCase)
-                      .ThenBy(track => track.Artist,
-                              StringComparer.CurrentCultureIgnoreCase)
-                      .ThenBy(track => track.DisplayTitle,
-                              StringComparer.CurrentCultureIgnoreCase),
-            3 => query.OrderBy(track => track.DurationMs)
-                      .ThenBy(track => track.DisplayTitle,
-                              StringComparer.CurrentCultureIgnoreCase),
-            _ => query.OrderBy(track => track.DisplayTitle,
-                               StringComparer.CurrentCultureIgnoreCase)
-                      .ThenBy(track => track.Artist,
-                              StringComparer.CurrentCultureIgnoreCase)
-        };
 
     private void OnSearchTextChanged(AutoSuggestBox sender,
                                      AutoSuggestBoxTextChangedEventArgs args)

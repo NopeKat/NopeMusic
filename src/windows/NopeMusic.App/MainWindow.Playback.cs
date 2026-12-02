@@ -90,9 +90,7 @@ public sealed partial class MainWindow
         {
             _app.Log?.Info("shell: play external file " + path);
             _player.PlayQueue(new[] { path }, 0);
-            _queuePaths.Clear();
-            _queuePaths.Add(path);
-            _queueIndex = 0;
+            _queue.SetSingle(path);
             UpdateNextTrack();
             ScheduleQueueSave();
         }
@@ -139,13 +137,12 @@ public sealed partial class MainWindow
             if (playNext)
             {
                 _player.InsertNext(paths);
-                var insert = Math.Clamp(_queueIndex + 1, 0, _queuePaths.Count);
-                _queuePaths.InsertRange(insert, paths);
+                _queue.InsertAfterCurrent(paths);
             }
             else
             {
                 _player.AppendQueue(paths);
-                _queuePaths.AddRange(paths);
+                _queue.Append(paths);
             }
             UpdateNextTrack();
             ScheduleQueueSave();
@@ -165,25 +162,14 @@ public sealed partial class MainWindow
         {
             return;
         }
-        if (startIndex < 0 || startIndex >= paths.Count)
-        {
-            startIndex = 0;
-        }
-        _queuePaths.Clear();
-        for (var i = 0; i < paths.Count; i++)
-        {
-            _queuePaths.Add(paths[(startIndex + i) % paths.Count]);
-        }
-        _queueIndex = 0;
+        _queue.Reset(paths, startIndex);
         UpdateNextTrack();
         ScheduleQueueSave();
     }
 
     private void UpdateNextTrack()
     {
-        var next = _queueIndex >= 0 && _queueIndex + 1 < _queuePaths.Count
-            ? _queuePaths[_queueIndex + 1]
-            : null;
+        var next = _queue.NextPath;
         NextTrackText.Text = string.IsNullOrEmpty(next)
             ? string.Empty
             : _localization.T("next_track_label", Path.GetFileName(next));
@@ -191,19 +177,14 @@ public sealed partial class MainWindow
 
     private void ScheduleQueueSave()
     {
-        if (_queuePaths.Count == 0)
+        if (_queue.IsEmpty)
         {
             _settings.Current.Queue = new List<string>();
             _settings.Current.QueuePositionMs = 0;
         }
         else
         {
-            var start = Math.Clamp(_queueIndex < 0 ? 0 : _queueIndex, 0,
-                                   _queuePaths.Count - 1);
-            var ordered = _queuePaths.Skip(start)
-                .Concat(_queuePaths.Take(start))
-                .ToList();
-            _settings.Current.Queue = ordered;
+            _settings.Current.Queue = _queue.OrderedFromCurrent();
             _settings.Current.QueuePositionMs = _player?.Progress().PositionMs ?? 0;
         }
         _saveTimer.Stop();
@@ -213,7 +194,7 @@ public sealed partial class MainWindow
     private void RestoreQueue()
     {
         if (_player is null || _player.HasQueue || _player.State != 0 ||
-            _queuePaths.Count > 0)
+            !_queue.IsEmpty)
         {
             return;
         }
@@ -227,9 +208,7 @@ public sealed partial class MainWindow
         try
         {
             _player.LoadQueue(paths, 0);
-            _queuePaths.Clear();
-            _queuePaths.AddRange(paths);
-            _queueIndex = 0;
+            _queue.Restore(paths);
             UpdateNextTrack();
             _app.Log?.Info($"shell: restored queue count={paths.Count}");
         }
@@ -282,13 +261,9 @@ public sealed partial class MainWindow
             _library?.MarkPlayed(_currentTrack.Id);
             ++_currentTrack.PlayCount;
         }
-        _queueIndex = _queuePaths.FindIndex(item =>
-            string.Equals(item, path, StringComparison.OrdinalIgnoreCase));
-        if (_queueIndex < 0)
+        if (!_queue.TrySelect(path))
         {
-            _queuePaths.Clear();
-            _queuePaths.Add(path);
-            _queueIndex = 0;
+            _queue.SetSingle(path);
         }
         LoadLyrics(path);
         UpdateNextTrack();

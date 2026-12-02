@@ -59,8 +59,7 @@ public sealed partial class MainWindow : Window
     private TrackItem? _currentTrack;
     private LyricsDocument _lyrics = LyricsDocument.Empty;
     private int _lyricIndex = -1;
-    private readonly List<string> _queuePaths = new();
-    private int _queueIndex = -1;
+    private readonly QueueState _queue = new();
     private int _sortMode;
     // Stays true until the constructor has finished wiring fields; XAML loads
     // Slider values before the constructor body runs.

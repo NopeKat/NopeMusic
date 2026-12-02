@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <deque>
 #include <mutex>
-#include <random>
 #include <string>
 #include <thread>
 #include <utility>
@@ -16,6 +15,7 @@
 
 #include "audio/equalizer.h"
 #include "audio/null_output.h"
+#include "playback/queue_controller.h"
 #include "util/logging.h"
 #ifdef _WIN32
 #include "audio/wasapi_output.h"
@@ -31,11 +31,6 @@ namespace nope::music {
 namespace {
 
 constexpr std::size_t kDecodeChunkFrames = 8192;
-
-std::mt19937& ShuffleEngine() {
-  static thread_local std::mt19937 engine(std::random_device{}());
-  return engine;
-}
 
 std::unique_ptr<AudioOutput> CreateDefaultOutput(const OutputFormat& hint,
                                                  const std::string& device_id) {
@@ -133,14 +128,9 @@ class EventDispatcher {
 struct PlayerEngine::Impl {
   mutable std::mutex mutex;
   mutable std::mutex output_mutex;
-  mutable std::mutex order_mutex;
-  mutable std::mutex queue_mutex;
   std::mutex seek_mutex;
 
-  std::vector<std::string> queue;
-  std::vector<int> order;
-  std::size_t cursor = 0;
-  std::vector<int> history;
+  QueueController queue_state;
 
   OutputFactory factory;
   std::unique_ptr<AudioOutput> output;
@@ -160,7 +150,6 @@ struct PlayerEngine::Impl {
   std::atomic<int> repeat{0};
   std::atomic<int> volume{100};
   std::atomic<bool> muted{false};
-  std::atomic<int> current_source{0};
   std::atomic<int> source_rate{0};
   std::atomic<int> device_rate{0};
   std::atomic<std::int64_t> duration_ms{0};
@@ -237,91 +226,26 @@ struct PlayerEngine::Impl {
     return true;
   }
 
-  // Requires impl->mutex. Rewrites the order starting at start; shuffles the
-  // rest when the shuffle mode is active.
-  void BuildOrder(std::size_t start) {
-    std::lock_guard<std::mutex> lock(order_mutex);
-    order.clear();
-    for (int i = 0; i < static_cast<int>(queue.size()); ++i) {
-      order.push_back(i);
-    }
-    if (order.empty()) {
-      cursor = 0;
-      current_source.store(0);
-      history.clear();
-      return;
-    }
-    if (start >= order.size()) {
-      start = 0;
-    }
-    const int anchor = order[start];
-    if (repeat.load() == static_cast<int>(RepeatModeValue::kShuffle)) {
-      std::vector<int> rest;
-      for (int value : order) {
-        if (value != anchor) {
-          rest.push_back(value);
-        }
-      }
-      std::shuffle(rest.begin(), rest.end(), ShuffleEngine());
-      order.clear();
-      order.push_back(anchor);
-      order.insert(order.end(), rest.begin(), rest.end());
-    }
-    cursor = 0;
-    current_source.store(anchor);
-    history.clear();
-  }
-
-  enum class RepeatModeValue { kSequential = 0, kOne = 1, kAll = 2, kShuffle = 3 };
-
   void ClearSeek() {
     std::lock_guard<std::mutex> lock(seek_mutex);
     seek.valid = false;
   }
 
-  bool StepForward(bool automatic) {
-    std::lock_guard<std::mutex> lock(order_mutex);
-    if (order.empty()) {
+  // The queue owns the cursor; the engine owns the clock, so a move also clears
+  // the position it was showing for the previous track.
+  bool Advance(bool automatic) {
+    if (!queue_state.StepForward(automatic, repeat.load())) {
       return false;
     }
-    if (automatic && repeat.load() == 1) {
-      return true;
-    }
-    history.push_back(order[cursor]);
-    if (cursor + 1 < order.size()) {
-      ++cursor;
-    } else if (repeat.load() == 2) {
-      cursor = 0;
-    } else {
-      return false;
-    }
-    current_source.store(order[cursor]);
     base_ms.store(0);
     duration_ms.store(0);
     return true;
   }
 
-  bool StepBack() {
-    std::lock_guard<std::mutex> lock(order_mutex);
-    if (order.empty()) {
+  bool Retreat() {
+    if (!queue_state.StepBack(repeat.load())) {
       return false;
     }
-    if (!history.empty()) {
-      const int previous = history.back();
-      history.pop_back();
-      const auto it = std::find(order.begin(), order.end(), previous);
-      if (it != order.end()) {
-        cursor = static_cast<std::size_t>(it - order.begin());
-      }
-    } else if (repeat.load() == 2) {
-      cursor = order.size() - 1;
-    } else {
-      // Restart the current track.
-      base_ms.store(0);
-      duration_ms.store(0);
-      return true;
-    }
-    current_source.store(order[cursor]);
     base_ms.store(0);
     duration_ms.store(0);
     return true;
@@ -427,7 +351,7 @@ struct PlayerEngine::Impl {
       seek.valid = false;
     }
     if (!decoder->is_open() ||
-        request.track != current_source.load()) {
+        request.track != queue_state.CurrentSource()) {
       return false;
     }
 
@@ -547,7 +471,7 @@ struct PlayerEngine::Impl {
       if (device_change.exchange(false)) {
         if (!ApplyDeviceChange(&decoder, &resampler, source_channels)) {
           decoder.Close();
-          if (!StepForward(false)) {
+          if (!Advance(false)) {
             break;
           }
         }
@@ -555,14 +479,14 @@ struct PlayerEngine::Impl {
       }
       if (manual_previous.exchange(false)) {
         decoder.Close();
-        if (!StepBack()) {
+        if (!Retreat()) {
           break;
         }
         continue;
       }
       if (manual_next.exchange(false)) {
         decoder.Close();
-        if (!StepForward(false)) {
+        if (!Advance(false)) {
           break;
         }
         continue;
@@ -579,20 +503,16 @@ struct PlayerEngine::Impl {
       }
 
       if (!decoder.is_open()) {
-        const int index = current_source.load();
+        const int index = queue_state.CurrentSource();
         std::string path;
-        {
-          std::lock_guard<std::mutex> queue_lock(queue_mutex);
-          if (index < 0 || index >= static_cast<int>(queue.size())) {
-            break;
-          }
-          path = queue[static_cast<std::size_t>(index)];
+        if (!queue_state.PathAt(index, &path)) {
+          break;
         }
         AudioInfo info;
         if (decoder.Open(path.c_str(), &info) != NOPEMUSIC_OK) {
           events.Emit(static_cast<int>(PlayerEvent::kError), path);
           decoder.Close();
-          if (!StepForward(false)) {
+          if (!Advance(false)) {
             break;
           }
           continue;
@@ -608,7 +528,7 @@ struct PlayerEngine::Impl {
         if (!resampler.Configure(info.sample_rate, info.channel_count,
                                  device.sample_rate, device.channel_count)) {
           decoder.Close();
-          if (!StepForward(false)) {
+          if (!Advance(false)) {
             break;
           }
           continue;
@@ -631,16 +551,10 @@ struct PlayerEngine::Impl {
           decoder.Read(source_chunk.data(), kDecodeChunkFrames, &frames);
       if (status != NOPEMUSIC_OK) {
         std::string failed_path;
-        {
-          const int index = current_source.load();
-          std::lock_guard<std::mutex> queue_lock(queue_mutex);
-          if (index >= 0 && index < static_cast<int>(queue.size())) {
-            failed_path = queue[static_cast<std::size_t>(index)];
-          }
-        }
+        queue_state.PathAt(queue_state.CurrentSource(), &failed_path);
         events.Emit(static_cast<int>(PlayerEvent::kError), failed_path);
         decoder.Close();
-        if (!StepForward(false)) {
+        if (!Advance(false)) {
           break;
         }
         continue;
@@ -698,7 +612,7 @@ struct PlayerEngine::Impl {
       }
       if (at_end) {
         decoder.Close();
-        if (!StepForward(true)) {
+        if (!Advance(true)) {
           break;
         }
       }
@@ -755,8 +669,7 @@ PlayerEngine::~PlayerEngine() {
 }
 
 bool PlayerEngine::has_source() const {
-  std::lock_guard<std::mutex> lock(impl_->queue_mutex);
-  return !impl_->queue.empty();
+  return !impl_->queue_state.Empty();
 }
 
 nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
@@ -770,16 +683,15 @@ nopemusic_status PlayerEngine::SetQueue(const char* const* paths,
     return NOPEMUSIC_ERROR_INVALID_STATE;
   }
 #ifdef NOPEMUSIC_WITH_FFMPEG
-  std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
-  impl_->queue.clear();
-  impl_->queue.reserve(count);
+  std::vector<std::string> queue_paths;
+  queue_paths.reserve(count);
   for (std::size_t i = 0; i < count; ++i) {
     if (paths[i] == nullptr) {
       return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
     }
-    impl_->queue.emplace_back(paths[i]);
+    queue_paths.emplace_back(paths[i]);
   }
-  impl_->BuildOrder(0);
+  impl_->queue_state.Replace(std::move(queue_paths), impl_->repeat.load());
   impl_->finished.store(false);
   impl_->ClearSeek();
   impl_->base_ms.store(0);
@@ -804,28 +716,15 @@ nopemusic_status PlayerEngine::AppendToQueue(const char* const* paths,
     return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
-  std::vector<int> added;
-  added.reserve(count);
-  {
-    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
-    for (std::size_t i = 0; i < count; ++i) {
-      if (paths[i] == nullptr) {
-        return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
-      }
-      impl_->queue.emplace_back(paths[i]);
-      added.push_back(static_cast<int>(impl_->queue.size()) - 1);
+  std::vector<std::string> queue_paths;
+  queue_paths.reserve(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    if (paths[i] == nullptr) {
+      return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
     }
+    queue_paths.emplace_back(paths[i]);
   }
-
-  std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
-  if (impl_->order.empty()) {
-    impl_->order = added;
-    impl_->cursor = 0;
-    impl_->history.clear();
-    impl_->current_source.store(added.front());
-  } else {
-    impl_->order.insert(impl_->order.end(), added.begin(), added.end());
-  }
+  impl_->queue_state.Append(queue_paths);
   return NOPEMUSIC_OK;
 }
 
@@ -835,33 +734,15 @@ nopemusic_status PlayerEngine::InsertNext(const char* const* paths,
     return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
   }
 
-  std::vector<int> added;
-  added.reserve(count);
-  {
-    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
-    for (std::size_t i = 0; i < count; ++i) {
-      if (paths[i] == nullptr) {
-        return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
-      }
-      impl_->queue.emplace_back(paths[i]);
-      added.push_back(static_cast<int>(impl_->queue.size()) - 1);
+  std::vector<std::string> queue_paths;
+  queue_paths.reserve(count);
+  for (std::size_t i = 0; i < count; ++i) {
+    if (paths[i] == nullptr) {
+      return NOPEMUSIC_ERROR_INVALID_ARGUMENT;
     }
+    queue_paths.emplace_back(paths[i]);
   }
-
-  std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
-  if (impl_->order.empty()) {
-    impl_->order = added;
-    impl_->cursor = 0;
-    impl_->history.clear();
-    impl_->current_source.store(added.front());
-  } else {
-    if (impl_->cursor >= impl_->order.size()) {
-      impl_->cursor = impl_->order.size() - 1;
-    }
-    impl_->order.insert(impl_->order.begin() +
-                            static_cast<std::ptrdiff_t>(impl_->cursor + 1),
-                        added.begin(), added.end());
-  }
+  impl_->queue_state.InsertNext(queue_paths);
   return NOPEMUSIC_OK;
 }
 
@@ -878,17 +759,7 @@ nopemusic_status PlayerEngine::ClearQueue() {
   if (impl_->producer_running.load()) {
     return NOPEMUSIC_ERROR_INVALID_STATE;
   }
-  {
-    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
-    impl_->queue.clear();
-  }
-  {
-    std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
-    impl_->order.clear();
-    impl_->cursor = 0;
-    impl_->history.clear();
-  }
-  impl_->current_source.store(0);
+  impl_->queue_state.Clear();
   impl_->finished.store(false);
   impl_->ClearSeek();
   impl_->base_ms.store(0);
@@ -919,17 +790,13 @@ nopemusic_status PlayerEngine::Play() {
     return NOPEMUSIC_OK;
   }
 
-  std::vector<std::string> queue_snapshot;
-  {
-    std::lock_guard<std::mutex> queue_lock(impl_->queue_mutex);
-    queue_snapshot = impl_->queue;
-    if (impl_->finished.load()) {
-      impl_->finished.store(false);
-      impl_->ClearSeek();
-      impl_->BuildOrder(0);
-      impl_->base_ms.store(0);
-      impl_->duration_ms.store(0);
-    }
+  std::vector<std::string> queue_snapshot = impl_->queue_state.Snapshot();
+  if (impl_->finished.load()) {
+    impl_->finished.store(false);
+    impl_->ClearSeek();
+    impl_->queue_state.Rebuild(0, impl_->repeat.load());
+    impl_->base_ms.store(0);
+    impl_->duration_ms.store(0);
   }
   if (queue_snapshot.empty()) {
     return NOPEMUSIC_ERROR_INVALID_STATE;
@@ -1015,8 +882,8 @@ nopemusic_status PlayerEngine::Stop() {
   impl_->finished.store(false);
   impl_->base_ms.store(0);
   impl_->duration_ms.store(0);
-  if (!impl_->queue.empty()) {
-    impl_->BuildOrder(0);
+  if (!impl_->queue_state.Empty()) {
+    impl_->queue_state.Rebuild(0, impl_->repeat.load());
   }
   return NOPEMUSIC_OK;
 }
@@ -1058,7 +925,7 @@ nopemusic_status PlayerEngine::Seek(std::int64_t position_ms) {
   {
     std::lock_guard<std::mutex> seek_lock(impl_->seek_mutex);
     impl_->seek.valid = true;
-    impl_->seek.track = impl_->current_source.load();
+    impl_->seek.track = impl_->queue_state.CurrentSource();
     impl_->seek.position_ms = position_ms;
   }
   impl_->Notify();
@@ -1080,34 +947,7 @@ nopemusic_status PlayerEngine::SetRepeatMode(int mode) {
   }
   std::lock_guard<std::mutex> lock(impl_->mutex);
   impl_->repeat.store(mode);
-  {
-    std::lock_guard<std::mutex> order_lock(impl_->order_mutex);
-    if (!impl_->order.empty()) {
-      const int anchor = impl_->order[impl_->cursor];
-      std::vector<int> rebuilt;
-      for (int i = 0; i < static_cast<int>(impl_->queue.size()); ++i) {
-        rebuilt.push_back(i);
-      }
-      if (mode == static_cast<int>(Impl::RepeatModeValue::kShuffle)) {
-        std::vector<int> rest;
-        for (int value : rebuilt) {
-          if (value != anchor) {
-            rest.push_back(value);
-          }
-        }
-        std::shuffle(rest.begin(), rest.end(), ShuffleEngine());
-        rebuilt.clear();
-        rebuilt.push_back(anchor);
-        rebuilt.insert(rebuilt.end(), rest.begin(), rest.end());
-        impl_->cursor = 0;
-      } else {
-        impl_->cursor = static_cast<std::size_t>(anchor);
-      }
-      impl_->order = std::move(rebuilt);
-      impl_->current_source.store(anchor);
-      impl_->history.clear();
-    }
-  }
+  impl_->queue_state.ApplyRepeatMode(mode);
   return NOPEMUSIC_OK;
 }
 

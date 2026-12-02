@@ -50,6 +50,7 @@ set(NOPEMUSIC_CORE_SOURCES
   src/abi/metadata.cpp
   src/playback/playback_state.cpp
   src/playback/player_engine.cpp
+ src/playback/queue_controller.cpp
   src/audio/ring_buffer.cpp
   src/audio/null_output.cpp
   src/audio/audio_devices.cpp

@@ -139,6 +139,7 @@ public sealed class LocalizationService
         ["scan_excludes_hint"] = "One per line, matched against directory or file names; * and ? are supported",
         ["remove"] = "Remove",
         ["scan_none"] = "No scan location yet",
+        ["search"] = "Search",
         ["search_placeholder"] = "Search title, artist or album",
         ["tracks"] = "Tracks",
         ["albums"] = "Albums",
@@ -251,6 +252,11 @@ public sealed class LocalizationService
     private LocalizationService() { }
 
     public static LocalizationService Instance { get; } = new();
+
+    /// <summary>Exposed so tools/shell-tests can compare the two tables without
+    /// a window; not part of the app's runtime surface.</summary>
+    internal static IReadOnlyDictionary<string, string> TableFor(string language) =>
+        language == "en" ? English : Chinese;
 
     public string Language { get; private set; } = "zh";
 

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NopeMusic.App;
 using NopeMusic.App.Models;
+using NopeMusic.App.Services;
 
 namespace NopeMusic.Tests;
 
@@ -45,6 +48,10 @@ internal static class Program
         QuerySortsByTitle();
         QuerySortsByDuration();
         QuerySortKeepsInputOrderOnTies();
+
+        LocalizationTablesMatch();
+        LocalizationFormatArgumentsMatch();
+        LocalizationKeysResolveInSource();
 
         SuppressorNestsScopes();
         SuppressorIgnoresStaleScopes();
@@ -355,6 +362,111 @@ internal static class Program
               ReferenceEquals(result[0], rows[0]) &&
               ReferenceEquals(result[1], rows[1]) &&
               ReferenceEquals(result[2], rows[2]));
+    }
+
+    private static void LocalizationTablesMatch()
+    {
+        var zh = LocalizationService.TableFor("zh");
+        var en = LocalizationService.TableFor("en");
+        var missingEnglish = zh.Keys.Where(key => !en.ContainsKey(key)).ToList();
+        var missingChinese = en.Keys.Where(key => !zh.ContainsKey(key)).ToList();
+        if (missingEnglish.Count > 0 || missingChinese.Count > 0)
+        {
+            Console.WriteLine("  missing en: " + string.Join(", ", missingEnglish));
+            Console.WriteLine("  missing zh: " + string.Join(", ", missingChinese));
+        }
+        Check($"both tables define the same {zh.Count} keys",
+              missingEnglish.Count == 0 && missingChinese.Count == 0);
+        Check("no localized entry is blank",
+              zh.Values.Concat(en.Values)
+                .All(value => !string.IsNullOrWhiteSpace(value)));
+    }
+
+    private static void LocalizationFormatArgumentsMatch()
+    {
+        var zh = LocalizationService.TableFor("zh");
+        var en = LocalizationService.TableFor("en");
+        var mismatched = new List<string>();
+        foreach (var pair in zh)
+        {
+            if (!en.TryGetValue(pair.Key, out var english))
+            {
+                continue;
+            }
+            if (!Placeholders(pair.Value).SetEquals(Placeholders(english)))
+            {
+                mismatched.Add(pair.Key);
+            }
+        }
+        if (mismatched.Count > 0)
+        {
+            Console.WriteLine("  format mismatch: " + string.Join(", ", mismatched));
+        }
+        Check("both languages declare the same format arguments",
+              mismatched.Count == 0);
+    }
+
+    private static void LocalizationKeysResolveInSource()
+    {
+        var root = FindRepositoryRoot();
+        if (root is null)
+        {
+            Check("the repository root is locatable", false);
+            return;
+        }
+
+        var table = LocalizationService.TableFor("zh");
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var separator = Path.DirectorySeparatorChar;
+        foreach (var file in Directory.EnumerateFiles(
+                     Path.Combine(root, "src", "windows"), "*.cs",
+                     SearchOption.AllDirectories))
+        {
+            if (file.Contains(separator + "obj" + separator) ||
+                file.Contains(separator + "bin" + separator))
+            {
+                continue;
+            }
+            var text = File.ReadAllText(file);
+            foreach (Match call in Regex.Matches(text, @"\bT\(([^()]*)\)"))
+            {
+                foreach (Match literal in Regex.Matches(call.Groups[1].Value,
+                                                        "\"([a-z0-9_]+)\""))
+                {
+                    used.Add(literal.Groups[1].Value);
+                }
+            }
+        }
+
+        var unresolved = used.Where(key => !table.ContainsKey(key))
+                             .OrderBy(key => key)
+                             .ToList();
+        if (unresolved.Count > 0)
+        {
+            Console.WriteLine("  unresolved keys: " + string.Join(", ", unresolved));
+        }
+        Check($"every T() key resolves ({used.Count} keys used)",
+              unresolved.Count == 0);
+    }
+
+    private static HashSet<int> Placeholders(string value) =>
+        Regex.Matches(value, @"\{(\d+)\}")
+             .Select(match => int.Parse(match.Groups[1].Value))
+             .ToHashSet();
+
+    private static string? FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "CMakeLists.txt")) &&
+                Directory.Exists(Path.Combine(directory.FullName, "src")))
+            {
+                return directory.FullName;
+            }
+            directory = directory.Parent;
+        }
+        return null;
     }
 
     private static Row NewRow(

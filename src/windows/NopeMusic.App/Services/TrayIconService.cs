@@ -15,7 +15,6 @@ public sealed class TrayIconService : IDisposable
     private const int MenuShow = 1;
     private const int MenuPlayPause = 2;
     private const int MenuNext = 3;
-    private const int MenuMini = 4;
     private const int MenuExit = 5;
 
     private readonly App _app;
@@ -154,8 +153,6 @@ public sealed class TrayIconService : IDisposable
                                    localization.T("play_pause"));
             TrayNative.AppendMenuW(menu, TrayNative.MF_STRING, (UIntPtr)MenuNext,
                                    localization.T("next_track"));
-            TrayNative.AppendMenuW(menu, TrayNative.MF_STRING, (UIntPtr)MenuMini,
-                                   localization.T("mini_player"));
             TrayNative.AppendMenuW(menu, TrayNative.MF_SEPARATOR, UIntPtr.Zero, null);
             TrayNative.AppendMenuW(menu, TrayNative.MF_STRING, (UIntPtr)MenuExit,
                                    localization.T("exit_app"));
@@ -177,9 +174,6 @@ public sealed class TrayIconService : IDisposable
                     break;
                 case MenuNext:
                     _app.NextTrack();
-                    break;
-                case MenuMini:
-                    _app.ToggleMiniPlayer();
                     break;
                 case MenuExit:
                     _app.ExitApplication();

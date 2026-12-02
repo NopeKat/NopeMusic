@@ -212,7 +212,6 @@ public sealed partial class MainWindow
             CurrentTitle.Text = _localization.T("not_playing");
         }
         RebuildCollectionViews();
-        _app.Mini?.ApplyLanguage();
     }
 
     // Writes every localized string; the batch runs suppressed so the combo
@@ -247,7 +246,6 @@ public sealed partial class MainWindow
             $"{NativeMethods.VersionString()} · ABI {NativeMethods.AbiVersionString()}";
 
         ToolTipService.SetToolTip(SettingsButton, _localization.T("settings"));
-        ToolTipService.SetToolTip(MiniButton, _localization.T("mini_player"));
         ToolTipService.SetToolTip(PlayPauseButton, _localization.T("play_pause"));
         ToolTipService.SetToolTip(PreviousButton, _localization.T("previous_track"));
         ToolTipService.SetToolTip(NextButton, _localization.T("next_track"));
@@ -261,7 +259,6 @@ public sealed partial class MainWindow
         SetName(ScanButton, "scan");
         SetName(SearchBox, "search");
         SetName(SettingsButton, "settings");
-        SetName(MiniButton, "mini_player");
         SetName(PlayPauseButton, "play_pause");
         SetName(PreviousButton, "previous_track");
         SetName(NextButton, "next_track");

@@ -451,8 +451,6 @@ public sealed partial class MainWindow
         _player.Seek((long)e.NewValue);
     }
 
-    private void OnMiniClicked(object sender, RoutedEventArgs e) => _app.ToggleMiniPlayer();
-
     private void QueueSave()
     {
         _saveTimer.Stop();

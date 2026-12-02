@@ -43,8 +43,6 @@ public partial class App : Application
 
     public MainWindow? Main { get; private set; }
 
-    public MiniPlayerWindow? Mini { get; private set; }
-
     public bool Exiting { get; private set; }
 
     public string? StartupError { get; private set; }
@@ -280,28 +278,6 @@ public partial class App : Application
 
     public void NextTrack() => Player?.Next();
 
-    public void ToggleMiniPlayer()
-    {
-        if (Player is null)
-        {
-            return;
-        }
-        if (Mini is null)
-        {
-            Mini = new MiniPlayerWindow(this);
-            ApplyWindowIcon(Mini.AppWindow);
-        }
-        Mini.Activate();
-    }
-
-    internal void NotifyMiniClosed(MiniPlayerWindow window)
-    {
-        if (ReferenceEquals(Mini, window))
-        {
-            Mini = null;
-        }
-    }
-
     public void ExitApplication()
     {
         if (Exiting)
@@ -313,8 +289,6 @@ public partial class App : Application
         _pipeCancellation?.Cancel();
         _pipeCancellation = null;
 
-        Mini?.Close();
-        Mini = null;
         Main?.PrepareForExit();
         Main?.SaveRuntimeState();
 

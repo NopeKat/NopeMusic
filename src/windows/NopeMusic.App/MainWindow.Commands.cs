@@ -411,13 +411,6 @@ public sealed partial class MainWindow
         SearchBox.Focus(FocusState.Programmatic);
     }
 
-    private void OnMiniShortcut(KeyboardAccelerator sender,
-                                KeyboardAcceleratorInvokedEventArgs args)
-    {
-        args.Handled = true;
-        _app.ToggleMiniPlayer();
-    }
-
     private void OnDragOver(object sender, DragEventArgs e)
     {
         if (e.DataView.Contains(StandardDataFormats.StorageItems))

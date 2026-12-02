@@ -197,7 +197,7 @@ internal static class Program
             var ids = new[]
             {
                 "ScanButton", "SearchBox", "CountText", "SettingsButton",
-                "MiniButton", "StatusText", "TrackList", "CurrentTitle",
+                "StatusText", "TrackList", "CurrentTitle",
                 "PreviousButton", "PlayPauseButton", "NextButton",
                 "MuteButton", "VolumeSlider", "ModeCombo", "PositionSlider",
                 "PositionText"

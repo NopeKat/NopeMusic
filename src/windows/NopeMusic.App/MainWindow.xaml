@@ -19,7 +19,6 @@
             <KeyboardAccelerator Key="Up" Modifiers="Control" Invoked="OnVolumeUpShortcut" />
             <KeyboardAccelerator Key="Down" Modifiers="Control" Invoked="OnVolumeDownShortcut" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearchShortcut" />
-            <KeyboardAccelerator Key="M" Modifiers="Control" Invoked="OnMiniShortcut" />
         </Grid.KeyboardAccelerators>
 
         <Grid.RowDefinitions>
@@ -68,7 +67,6 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -211,13 +209,6 @@
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>
-            </Button>
-
-            <Button x:Name="MiniButton"
-                    Grid.Column="5"
-                    Click="OnMiniClicked"
-                    AutomationProperties.AutomationId="MiniButton">
-                <FontIcon Glyph="&#xE8A7;" FontSize="16" />
             </Button>
         </Grid>
 

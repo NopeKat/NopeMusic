@@ -88,6 +88,10 @@ public sealed partial class MainWindow : Window
         // has to give up its own title bar; without this the control is pushed
         // below a second, system-drawn caption.
         ExtendsContentIntoTitleBar = true;
+        // Registering the control as the title bar is what tells the window
+        // which parts drag and which parts stay clickable; the settings button
+        // lives in its right header and needs the passthrough region.
+        SetTitleBar(TitleBar);
         // Move before the window is shown so a geometry saved on another
         // display never flashes on the primary first.
         ApplySavedGeometry();

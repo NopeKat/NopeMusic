@@ -48,6 +48,106 @@
                     <x:Double x:Key="TitleBarDeactivatedOpacity">1</x:Double>
                     <StaticResource x:Key="TitleBarDeactivatedForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
                 </TitleBar.Resources>
+                <TitleBar.RightHeader>
+                    <Button x:Name="SettingsButton"
+                            AutomationProperties.AutomationId="SettingsButton">
+                        <FontIcon Glyph="&#xE713;" FontSize="16" />
+                        <Button.Flyout>
+                            <Flyout x:Name="SettingsFlyout" Placement="Bottom">
+                                <StackPanel Spacing="12" MinWidth="248">
+                                    <TextBlock x:Name="ThemeLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="ThemeCombo"
+                                              HorizontalAlignment="Stretch"
+                                              SelectionChanged="OnThemeChanged"
+                                              AutomationProperties.AutomationId="ThemeCombo" />
+                                    <TextBlock x:Name="LanguageLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="LanguageCombo"
+                                              HorizontalAlignment="Stretch"
+                                              SelectionChanged="OnLanguageChanged"
+                                              AutomationProperties.AutomationId="LanguageCombo" />
+                                    <TextBlock x:Name="OutputDeviceLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <ComboBox x:Name="OutputDeviceCombo"
+                                              HorizontalAlignment="Stretch"
+                                              SelectionChanged="OnOutputDeviceChanged"
+                                              AutomationProperties.AutomationId="OutputDeviceCombo" />
+                                    <TextBlock x:Name="ScanRootsLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <StackPanel x:Name="ScanRootsPanel" Spacing="4" />
+                                    <Button x:Name="AddScanRootButton"
+                                            Click="OnAddScanRootClicked"
+                                            Padding="10,4"
+                                            HorizontalAlignment="Left"
+                                            AutomationProperties.AutomationId="AddScanRootButton" />
+                                    <TextBlock x:Name="ScanExcludesLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <TextBox x:Name="ScanExcludesBox"
+                                             AcceptsReturn="True"
+                                             Height="72"
+                                             TextWrapping="Wrap"
+                                             TextChanged="OnScanExcludesChanged"
+                                             AutomationProperties.AutomationId="ScanExcludesBox" />
+                                    <TextBlock x:Name="EqualizerLabel"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <StackPanel Spacing="2">
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="60" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <Slider x:Name="Eq60Slider" Grid.Column="1" Tag="0" Minimum="-12" Maximum="12"
+                                                    StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                        </Grid>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="250" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <Slider x:Name="Eq250Slider" Grid.Column="1" Tag="1" Minimum="-12" Maximum="12"
+                                                    StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                        </Grid>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="1k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <Slider x:Name="Eq1kSlider" Grid.Column="1" Tag="2" Minimum="-12" Maximum="12"
+                                                    StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                        </Grid>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="4k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <Slider x:Name="Eq4kSlider" Grid.Column="1" Tag="3" Minimum="-12" Maximum="12"
+                                                    StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                        </Grid>
+                                        <Grid ColumnSpacing="8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="12k" Style="{StaticResource CaptionTextBlockStyle}" />
+                                            <Slider x:Name="Eq12kSlider" Grid.Column="1" Tag="4" Minimum="-12" Maximum="12"
+                                                    StepFrequency="1" ValueChanged="OnEqualizerChanged" />
+                                        </Grid>
+                                        <Button x:Name="EqualizerResetButton"
+                                                Click="OnEqualizerResetClicked"
+                                                HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="AppInfo"
+                                               Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </TitleBar.RightHeader>
             </TitleBar>
             <StackPanel Orientation="Horizontal"
                         Margin="16,0,0,0"
@@ -67,7 +167,6 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -111,105 +210,6 @@
                        VerticalAlignment="Center"
                        Margin="4,0" />
 
-            <Button x:Name="SettingsButton"
-                    Grid.Column="5"
-                    AutomationProperties.AutomationId="SettingsButton">
-                <FontIcon Glyph="&#xE713;" FontSize="16" />
-                <Button.Flyout>
-                    <Flyout x:Name="SettingsFlyout" Placement="Bottom">
-                        <StackPanel Spacing="12" MinWidth="248">
-                            <TextBlock x:Name="ThemeLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <ComboBox x:Name="ThemeCombo"
-                                      HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnThemeChanged"
-                                      AutomationProperties.AutomationId="ThemeCombo" />
-                            <TextBlock x:Name="LanguageLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <ComboBox x:Name="LanguageCombo"
-                                      HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnLanguageChanged"
-                                      AutomationProperties.AutomationId="LanguageCombo" />
-                            <TextBlock x:Name="OutputDeviceLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <ComboBox x:Name="OutputDeviceCombo"
-                                      HorizontalAlignment="Stretch"
-                                      SelectionChanged="OnOutputDeviceChanged"
-                                      AutomationProperties.AutomationId="OutputDeviceCombo" />
-                            <TextBlock x:Name="ScanRootsLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <StackPanel x:Name="ScanRootsPanel" Spacing="4" />
-                            <Button x:Name="AddScanRootButton"
-                                    Click="OnAddScanRootClicked"
-                                    Padding="10,4"
-                                    HorizontalAlignment="Left"
-                                    AutomationProperties.AutomationId="AddScanRootButton" />
-                            <TextBlock x:Name="ScanExcludesLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBox x:Name="ScanExcludesBox"
-                                     AcceptsReturn="True"
-                                     Height="72"
-                                     TextWrapping="Wrap"
-                                     TextChanged="OnScanExcludesChanged"
-                                     AutomationProperties.AutomationId="ScanExcludesBox" />
-                            <TextBlock x:Name="EqualizerLabel"
-                                       Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <StackPanel Spacing="2">
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="60" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    <Slider x:Name="Eq60Slider" Grid.Column="1" Tag="0" Minimum="-12" Maximum="12"
-                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
-                                </Grid>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="250" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    <Slider x:Name="Eq250Slider" Grid.Column="1" Tag="1" Minimum="-12" Maximum="12"
-                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
-                                </Grid>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="1k" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    <Slider x:Name="Eq1kSlider" Grid.Column="1" Tag="2" Minimum="-12" Maximum="12"
-                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
-                                </Grid>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="4k" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    <Slider x:Name="Eq4kSlider" Grid.Column="1" Tag="3" Minimum="-12" Maximum="12"
-                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
-                                </Grid>
-                                <Grid ColumnSpacing="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="36" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Text="12k" Style="{StaticResource CaptionTextBlockStyle}" />
-                                    <Slider x:Name="Eq12kSlider" Grid.Column="1" Tag="4" Minimum="-12" Maximum="12"
-                                            StepFrequency="1" ValueChanged="OnEqualizerChanged" />
-                                </Grid>
-                                <Button x:Name="EqualizerResetButton"
-                                        Click="OnEqualizerResetClicked"
-                                        HorizontalAlignment="Left" />
-                            </StackPanel>
-                            <TextBlock x:Name="AppInfo"
-                                       Style="{StaticResource CaptionTextBlockStyle}" />
-                        </StackPanel>
-                    </Flyout>
-                </Button.Flyout>
-            </Button>
         </Grid>
 
         <!-- Info bar: only takes space when there is something to say. -->

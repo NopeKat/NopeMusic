@@ -11,8 +11,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\windows\NopeMusic.App\Models\ITrackRow.cs" Link="ITrackRow.cs" />
     <Compile Include="..\..\src\windows\NopeMusic.App\Models\QueueState.cs" Link="QueueState.cs" />
     <Compile Include="..\..\src\windows\NopeMusic.App\Models\TrackFilters.cs" Link="TrackFilters.cs" />
+    <Compile Include="..\..\src\windows\NopeMusic.App\Models\TrackQuery.cs" Link="TrackQuery.cs" />
     <Compile Include="..\..\src\windows\NopeMusic.App\UiSuppressor.cs" Link="UiSuppressor.cs" />
   </ItemGroup>
 

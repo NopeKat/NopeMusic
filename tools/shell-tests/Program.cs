@@ -36,6 +36,16 @@ internal static class Program
         IsLosslessRejectsLossyAndEmpty();
         IsHighResolutionCoversDepthAndRate();
 
+        QueryOnEmptyLibrary();
+        QuerySearchMatchesEveryColumn();
+        QueryNeverPlayedList();
+        QueryHighResolutionList();
+        QueryLosslessList();
+        QueryRecentListTakesTwoHundred();
+        QuerySortsByTitle();
+        QuerySortsByDuration();
+        QuerySortKeepsInputOrderOnTies();
+
         SuppressorNestsScopes();
         SuppressorIgnoresStaleScopes();
 
@@ -226,6 +236,177 @@ internal static class Program
             Check("a stale scope does not release a newer one",
                   suppressor.IsSuppressed);
         }
+    }
+
+    private static void QueryOnEmptyLibrary()
+    {
+        var result = TrackQuery.Filter(Array.Empty<Row>(), string.Empty, 0, 0);
+        Check("query on an empty library stays empty", result.Count == 0);
+    }
+
+    private static void QuerySearchMatchesEveryColumn()
+    {
+        var rows = new[]
+        {
+            NewRow("Opening", "Aria", "First Light"),
+            NewRow("Drift", "Beacon", "Nightfall")
+        };
+        Check("search matches the title",
+              TrackQuery.Filter(rows, "drift", 0, 0).Count == 1);
+        Check("search matches the artist",
+              TrackQuery.Filter(rows, "aria", 0, 0).Count == 1);
+        Check("search matches the album",
+              TrackQuery.Filter(rows, "nightfall", 0, 0).Count == 1);
+        Check("search trims the term",
+              TrackQuery.Filter(rows, "  beacon  ", 0, 0).Count == 1);
+        Check("search ignores case",
+              TrackQuery.Filter(rows, "OPENING", 0, 0).Count == 1);
+        Check("search misses return nothing",
+              TrackQuery.Filter(rows, "absent", 0, 0).Count == 0);
+    }
+
+    private static void QueryNeverPlayedList()
+    {
+        var rows = new[]
+        {
+            NewRow("Played", plays: 3),
+            NewRow("Fresh")
+        };
+        var result = TrackQuery.Filter(rows, string.Empty, 2, 0);
+        Check("never-played keeps only unplayed rows",
+              result.Count == 1 && result[0].Title == "Fresh");
+    }
+
+    private static void QueryHighResolutionList()
+    {
+        var rows = new[]
+        {
+            NewRow("Deep", bits: 24),
+            NewRow("Fast", sampleRate: 96000),
+            NewRow("Plain", bits: 16, sampleRate: 44100)
+        };
+        Check("high-resolution keeps 24 bit and 96 kHz",
+              TrackQuery.Filter(rows, string.Empty, 3, 0).Count == 2);
+    }
+
+    private static void QueryLosslessList()
+    {
+        var rows = new[]
+        {
+            NewRow("Lossless", path: @"C:\Music\a.flac"),
+            NewRow("Lossy", path: @"C:\Music\b.mp3")
+        };
+        var result = TrackQuery.Filter(rows, string.Empty, 4, 0);
+        Check("lossless keeps only lossless paths",
+              result.Count == 1 && result[0].Title == "Lossless");
+    }
+
+    private static void QueryRecentListTakesTwoHundred()
+    {
+        var rows = new Row[205];
+        for (var i = 0; i < rows.Length; i++)
+        {
+            rows[i] = NewRow("Track " + i, addedAt: i, id: (ulong)i);
+        }
+        var result = TrackQuery.Filter(rows, string.Empty, 1, 3);
+        Check("recent list stops at 200", result.Count == 200);
+        Check("recent list starts at the newest",
+              result[0].AddedAt == 204);
+        Check("recent list ignores the sort mode",
+              result[199].AddedAt == 5);
+    }
+
+    private static void QuerySortsByTitle()
+    {
+        var rows = new[]
+        {
+            NewRow("banana"),
+            NewRow("Apple"),
+            NewRow("cherry")
+        };
+        var result = TrackQuery.Filter(rows, string.Empty, 0, 0);
+        Check("default sort ignores case on the title",
+              result[0].Title == "Apple" && result[2].Title == "cherry");
+    }
+
+    private static void QuerySortsByDuration()
+    {
+        var rows = new[]
+        {
+            NewRow("Long", duration: 3000),
+            NewRow("Short", duration: 1000),
+            NewRow("Middle", duration: 2000)
+        };
+        var result = TrackQuery.Filter(rows, string.Empty, 0, 3);
+        Check("duration sort runs shortest first",
+              result[0].Title == "Short" && result[2].Title == "Long");
+    }
+
+    private static void QuerySortKeepsInputOrderOnTies()
+    {
+        var rows = new[]
+        {
+            NewRow("Same", "Zed"),
+            NewRow("Same", "Zed"),
+            NewRow("Same", "Zed")
+        };
+        var result = TrackQuery.Filter(rows, string.Empty, 0, 0);
+        Check("a full tie keeps the input order",
+              ReferenceEquals(result[0], rows[0]) &&
+              ReferenceEquals(result[1], rows[1]) &&
+              ReferenceEquals(result[2], rows[2]));
+    }
+
+    private static Row NewRow(
+        string title,
+        string artist = "",
+        string album = "",
+        string path = "",
+        long addedAt = 0,
+        ulong id = 0,
+        int sampleRate = 44100,
+        int bits = 16,
+        long plays = 0,
+        long duration = 0) => new()
+        {
+            Title = title,
+            Artist = artist,
+            Album = album,
+            Path = path,
+            AddedAt = addedAt,
+            Id = id,
+            SampleRate = sampleRate,
+            BitsPerSample = bits,
+            PlayCount = plays,
+            DurationMs = duration
+        };
+
+    private sealed class Row : ITrackRow
+    {
+        public ulong Id { get; init; }
+
+        public string Title { get; init; } = string.Empty;
+
+        public string Artist { get; init; } = string.Empty;
+
+        public string Album { get; init; } = string.Empty;
+
+        public string Path { get; init; } = string.Empty;
+
+        public long DurationMs { get; init; }
+
+        public int SampleRate { get; init; }
+
+        public int BitsPerSample { get; init; }
+
+        public long PlayCount { get; init; }
+
+        public long AddedAt { get; init; }
+
+        public string DisplayTitle =>
+            string.IsNullOrWhiteSpace(Title)
+                ? System.IO.Path.GetFileName(Path)
+                : Title;
     }
 
     private static bool Same(IReadOnlyList<string> actual, params string[] expected) =>

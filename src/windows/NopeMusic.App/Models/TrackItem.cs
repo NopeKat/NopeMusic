@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace NopeMusic.App.Models;
 
-public sealed class TrackItem : INotifyPropertyChanged
+public sealed class TrackItem : INotifyPropertyChanged, ITrackRow
 {
     private bool _isPlaying;
 

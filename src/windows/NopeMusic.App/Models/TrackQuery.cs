@@ -10,10 +10,11 @@ namespace NopeMusic.App.Models;
 /// </summary>
 internal static class TrackQuery
 {
-    public static List<TrackItem> Filter(
-        IReadOnlyList<TrackItem> tracks, string searchText, int smartMode, int sortMode)
+    public static List<T> Filter<T>(
+        IReadOnlyList<T> tracks, string searchText, int smartMode, int sortMode)
+        where T : ITrackRow
     {
-        IEnumerable<TrackItem> query = tracks;
+        IEnumerable<T> query = tracks;
 
         if (!string.IsNullOrWhiteSpace(searchText))
         {
@@ -53,7 +54,7 @@ internal static class TrackQuery
 
         // Sized for the whole library: the list is rebuilt on every filter
         // change, so the capacity hint just avoids the growth copies.
-        var visible = new List<TrackItem>(tracks.Count);
+        var visible = new List<T>(tracks.Count);
         foreach (var track in query)
         {
             visible.Add(track);
@@ -61,8 +62,8 @@ internal static class TrackQuery
         return visible;
     }
 
-    private static IOrderedEnumerable<TrackItem> ApplySort(
-        IEnumerable<TrackItem> query, int sortMode) =>
+    private static IOrderedEnumerable<T> ApplySort<T>(
+        IEnumerable<T> query, int sortMode) where T : ITrackRow =>
         sortMode switch
         {
             1 => query.OrderBy(track => track.Artist,

@@ -47,6 +47,12 @@ target_include_directories(nopemusic_path_key_test
   PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
 add_test(NAME path_key COMMAND nopemusic_path_key_test)
 
+add_executable(nopemusic_queue_controller_test queue_controller_test.cpp)
+target_link_libraries(nopemusic_queue_controller_test PRIVATE nopemusic_core)
+target_include_directories(nopemusic_queue_controller_test
+  PRIVATE ${CMAKE_SOURCE_DIR}/src/core/src)
+add_test(NAME queue_controller COMMAND nopemusic_queue_controller_test)
+
 add_executable(nopemusic_library_test library_test.cpp)
 target_link_libraries(nopemusic_library_test PRIVATE nopemusic_core)
 target_include_directories(nopemusic_library_test

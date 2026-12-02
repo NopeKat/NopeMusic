@@ -61,9 +61,9 @@ public sealed partial class MainWindow : Window
     private int _lyricIndex = -1;
     private readonly QueueState _queue = new();
     private int _sortMode;
-    // Stays true until the constructor has finished wiring fields; XAML loads
-    // Slider values before the constructor body runs.
-    private bool _suppressUi = true;
+    // XAML loads Slider values before the constructor body runs, so the first
+    // scope is opened at the top of the constructor.
+    private readonly UiSuppressor _uiSuppress = new();
     private bool _scanning;
     private bool _scanVisible;
     private bool _pendingRescan;
@@ -77,6 +77,7 @@ public sealed partial class MainWindow : Window
 
     public MainWindow(App app)
     {
+        var initialScope = _uiSuppress.Begin();
         InitializeComponent();
         _app = app;
         _settings = app.Settings;
@@ -170,7 +171,7 @@ public sealed partial class MainWindow : Window
             _ready = true;
         }
 
-        _suppressUi = false;
+        initialScope.Dispose();
         Activated += OnFirstActivated;
         AppWindow.Closing += OnAppWindowClosing;
         Closed += OnClosed;

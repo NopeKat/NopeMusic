@@ -29,15 +29,16 @@ public sealed partial class MainWindow
 {
     private void ApplyPlayerSettings()
     {
-        _suppressUi = true;
-        VolumeSlider.Value = _settings.Current.Volume;
-        var gains = _settings.Current.Equalizer;
-        Eq60Slider.Value = gains.ElementAtOrDefault(0);
-        Eq250Slider.Value = gains.ElementAtOrDefault(1);
-        Eq1kSlider.Value = gains.ElementAtOrDefault(2);
-        Eq4kSlider.Value = gains.ElementAtOrDefault(3);
-        Eq12kSlider.Value = gains.ElementAtOrDefault(4);
-        _suppressUi = false;
+        using (_uiSuppress.Begin())
+        {
+            VolumeSlider.Value = _settings.Current.Volume;
+            var gains = _settings.Current.Equalizer;
+            Eq60Slider.Value = gains.ElementAtOrDefault(0);
+            Eq250Slider.Value = gains.ElementAtOrDefault(1);
+            Eq1kSlider.Value = gains.ElementAtOrDefault(2);
+            Eq4kSlider.Value = gains.ElementAtOrDefault(3);
+            Eq12kSlider.Value = gains.ElementAtOrDefault(4);
+        }
 
         _player?.SetVolume(_settings.Current.Volume);
         _player?.SetMuted(_settings.Current.Muted);
@@ -51,8 +52,7 @@ public sealed partial class MainWindow
     // the active render endpoints in the order the core returns them.
     private void RebuildOutputDevices()
     {
-        var previousSuppress = _suppressUi;
-        _suppressUi = true;
+        using var scope = _uiSuppress.Begin();
         _outputDevices.Clear();
         OutputDeviceCombo.Items.Clear();
         OutputDeviceCombo.Items.Add(new ComboBoxItem
@@ -82,12 +82,11 @@ public sealed partial class MainWindow
             }
         }
         OutputDeviceCombo.SelectedIndex = selected;
-        _suppressUi = previousSuppress;
     }
 
     private void OnOutputDeviceChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }
@@ -111,7 +110,7 @@ public sealed partial class MainWindow
 
     private void OnEqualizerChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_suppressUi || _player is null)
+        if (_uiSuppress.IsSuppressed || _player is null)
         {
             return;
         }
@@ -124,13 +123,14 @@ public sealed partial class MainWindow
 
     private void OnEqualizerResetClicked(object sender, RoutedEventArgs e)
     {
-        _suppressUi = true;
-        Eq60Slider.Value = 0;
-        Eq250Slider.Value = 0;
-        Eq1kSlider.Value = 0;
-        Eq4kSlider.Value = 0;
-        Eq12kSlider.Value = 0;
-        _suppressUi = false;
+        using (_uiSuppress.Begin())
+        {
+            Eq60Slider.Value = 0;
+            Eq250Slider.Value = 0;
+            Eq1kSlider.Value = 0;
+            Eq4kSlider.Value = 0;
+            Eq12kSlider.Value = 0;
+        }
         OnEqualizerChanged(sender, null!);
     }
 
@@ -205,8 +205,7 @@ public sealed partial class MainWindow
 
     private void ApplyLanguage()
     {
-        var previousSuppress = _suppressUi;
-        _suppressUi = true;
+        var scope = _uiSuppress.Begin();
 
         // The caption is drawn by the strip over the TitleBar control, and it
         // never changes, so nothing to re-apply here.
@@ -320,7 +319,9 @@ public sealed partial class MainWindow
                                            _settings.Current.ScanExcludes);
         RebuildScanRootsPanel();
 
-        _suppressUi = previousSuppress;
+        // Released before the tail: it rebuilds the views and must run with the
+        // handlers active.
+        scope.Dispose();
 
         if (_currentTrack is null)
         {
@@ -349,7 +350,7 @@ public sealed partial class MainWindow
 
     private void OnVolumeChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }
@@ -360,7 +361,7 @@ public sealed partial class MainWindow
 
     private void OnModeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi || ModeCombo.SelectedIndex < 0)
+        if (_uiSuppress.IsSuppressed || ModeCombo.SelectedIndex < 0)
         {
             return;
         }
@@ -371,7 +372,7 @@ public sealed partial class MainWindow
 
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi || ThemeCombo.SelectedIndex < 0)
+        if (_uiSuppress.IsSuppressed || ThemeCombo.SelectedIndex < 0)
         {
             return;
         }
@@ -387,7 +388,7 @@ public sealed partial class MainWindow
 
     private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi || LanguageCombo.SelectedIndex < 0)
+        if (_uiSuppress.IsSuppressed || LanguageCombo.SelectedIndex < 0)
         {
             return;
         }

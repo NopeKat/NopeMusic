@@ -403,10 +403,11 @@ public sealed partial class MainWindow
             return;
         }
         PositionSlider.Maximum = duration;
-        var previousSuppress = _suppressUi;
-        _suppressUi = true;
-        PositionSlider.Value = Math.Clamp(position, 0, duration);
-        _suppressUi = previousSuppress;
+        // The seek handler would treat this write as a user seek.
+        using (_uiSuppress.Begin())
+        {
+            PositionSlider.Value = Math.Clamp(position, 0, duration);
+        }
         PositionText.Text = FormatTime(position);
         DurationText.Text = FormatTime(duration);
         UpdateLyrics(position);
@@ -443,7 +444,7 @@ public sealed partial class MainWindow
 
     private void OnPositionChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_suppressUi || _player is null)
+        if (_uiSuppress.IsSuppressed || _player is null)
         {
             return;
         }

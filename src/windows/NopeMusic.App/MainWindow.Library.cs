@@ -126,7 +126,7 @@ public sealed partial class MainWindow
 
     private void OnSmartModeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }
@@ -136,7 +136,7 @@ public sealed partial class MainWindow
 
     private void OnSortChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }
@@ -147,7 +147,7 @@ public sealed partial class MainWindow
     private void OnSearchTextChanged(AutoSuggestBox sender,
                                      AutoSuggestBoxTextChangedEventArgs args)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }

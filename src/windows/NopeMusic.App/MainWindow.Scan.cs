@@ -169,7 +169,7 @@ public sealed partial class MainWindow
     // scan starts, so no rescan is triggered here.
     private void OnScanExcludesChanged(object sender, TextChangedEventArgs e)
     {
-        if (_suppressUi)
+        if (_uiSuppress.IsSuppressed)
         {
             return;
         }

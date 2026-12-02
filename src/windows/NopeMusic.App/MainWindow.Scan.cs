@@ -234,19 +234,18 @@ public sealed partial class MainWindow
         }
 
         _scanning = true;
-        _scanVisible = !silent;
+        _status.Busy = !silent;
         _monitor.Pause();
         if (!silent)
         {
             ScanButton.IsEnabled = false;
-            StatusText.Text = _localization.T("status_scanning");
+            _status.Text = _localization.T("status_scanning");
             _scanTotal = await CountAudioFilesAsync(root);
             ScanProgress.IsIndeterminate = _scanTotal <= 0;
             ScanProgress.Maximum = Math.Max(1, _scanTotal);
             ScanProgress.Value = 0;
             ScanProgress.Visibility = Visibility.Visible;
             CancelScanButton.Visibility = Visibility.Visible;
-            UpdateInfoBar();
         }
 
         try
@@ -256,7 +255,7 @@ public sealed partial class MainWindow
             _settings.Save(_settings.Current);
             _monitor.SetRoots(ExistingScanRoots());
             await LoadViewsAsync();
-            StatusText.Text = _localization.T(
+            _status.Text = _localization.T(
                 "status_scan_done", result.Added, result.Updated,
                 result.Skipped, result.Missing);
             _app.Log?.Info(
@@ -265,25 +264,24 @@ public sealed partial class MainWindow
         }
         catch (OperationCanceledException)
         {
-            StatusText.Text = _localization.T("status_scan_cancelled");
+            _status.Text = _localization.T("status_scan_cancelled");
             _app.Log?.Info("shell: scan cancelled by user");
             return null;
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_scan_failed", exception.Message);
+            _status.Text = _localization.T("status_scan_failed", exception.Message);
             _app.Log?.Error("shell: scan failed: " + exception);
             return null;
         }
         finally
         {
             _scanning = false;
-            _scanVisible = false;
+            _status.Busy = false;
             ScanButton.IsEnabled = true;
             ScanProgress.Visibility = Visibility.Collapsed;
             ScanProgress.IsIndeterminate = false;
             CancelScanButton.Visibility = Visibility.Collapsed;
-            UpdateInfoBar();
             _monitor.Resume();
             if (_pendingRescan)
             {
@@ -319,7 +317,7 @@ public sealed partial class MainWindow
         }
         if (scanned > 1 || silent)
         {
-            StatusText.Text = _localization.T(
+            _status.Text = _localization.T(
                 "status_scan_done", totals.Added, totals.Updated,
                 totals.Skipped, totals.Missing);
         }
@@ -356,16 +354,16 @@ public sealed partial class MainWindow
 
     private void OnScanProgress(ulong scanned, string currentPath)
     {
-        if (!_scanVisible)
+        if (!_status.Busy)
         {
             return;
         }
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (_scanVisible)
+            if (_status.Busy)
             {
                 ScanProgress.Value = Math.Min(scanned, (ulong)ScanProgress.Maximum);
-                StatusText.Text = _scanTotal > 0
+                _status.Text = _scanTotal > 0
                     ? _localization.T("status_scanning_progress", scanned, _scanTotal)
                     : _localization.T("status_scanning_count", scanned);
             }
@@ -380,7 +378,7 @@ public sealed partial class MainWindow
 
     private void OnRefreshTick(DispatcherQueueTimer sender, object args)
     {
-        if (_scanning || _scanVisible)
+        if (_scanning || _status.Busy)
         {
             return;
         }

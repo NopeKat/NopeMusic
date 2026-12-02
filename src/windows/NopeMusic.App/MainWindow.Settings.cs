@@ -117,8 +117,7 @@ public sealed partial class MainWindow
         var gains = EqualizerGains();
         _settings.Current.Equalizer = gains.ToList();
         _player.SetEqualizer(gains);
-        _saveTimer.Stop();
-        _saveTimer.Start();
+        _saveScheduler.Schedule();
     }
 
     private void OnEqualizerResetClicked(object sender, RoutedEventArgs e)
@@ -191,16 +190,6 @@ public sealed partial class MainWindow
         _player?.SetMuted(_settings.Current.Muted);
         UpdateMuteButton();
         QueueSave();
-    }
-
-    // Status and scan state share one strip; it collapses so an idle window
-    // keeps no empty band under the toolbar.
-    private void UpdateInfoBar()
-    {
-        var busy = _scanVisible || !string.IsNullOrEmpty(StatusText.Text);
-        InfoBar.Visibility = busy
-            ? Visibility.Visible
-            : Visibility.Collapsed;
     }
 
     private void ApplyLanguage()

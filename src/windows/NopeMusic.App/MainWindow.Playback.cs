@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _status.Text = _localization.T("status_play_failed", exception.Message);
             _app.Log?.Error("shell: play failed: " + exception.Message);
         }
     }
@@ -96,7 +96,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _status.Text = _localization.T("status_play_failed", exception.Message);
             _app.Log?.Error("shell: external play failed: " + exception.Message);
         }
     }
@@ -146,12 +146,12 @@ public sealed partial class MainWindow
             }
             UpdateNextTrack();
             ScheduleQueueSave();
-            StatusText.Text = _localization.T(
+            _status.Text = _localization.T(
                 playNext ? "status_play_next" : "status_queued", paths.Count);
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _status.Text = _localization.T("status_play_failed", exception.Message);
             _app.Log?.Error("shell: queue update failed: " + exception.Message);
         }
     }
@@ -187,8 +187,7 @@ public sealed partial class MainWindow
             _settings.Current.Queue = _queue.OrderedFromCurrent();
             _settings.Current.QueuePositionMs = _player?.Progress().PositionMs ?? 0;
         }
-        _saveTimer.Stop();
-        _saveTimer.Start();
+        _saveScheduler.Schedule();
     }
 
     private void RestoreQueue()
@@ -244,7 +243,7 @@ public sealed partial class MainWindow
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_play_failed", exception.Message);
+            _status.Text = _localization.T("status_play_failed", exception.Message);
             _app.Log?.Error("shell: play failed: " + exception.Message);
         }
     }
@@ -361,14 +360,14 @@ public sealed partial class MainWindow
     }
 
     private void OnDeviceLost() =>
-        StatusText.Text = _localization.T("status_device_lost");
+        _status.Text = _localization.T("status_device_lost");
 
     private void OnDeviceReopened() =>
-        StatusText.Text = _localization.T("status_device_reopened");
+        _status.Text = _localization.T("status_device_reopened");
 
     private void OnPlayerFailed(string message)
     {
-        StatusText.Text = _localization.T("status_play_failed", message);
+        _status.Text = _localization.T("status_play_failed", message);
         _app.Log?.Error("player: " + message);
     }
 
@@ -453,8 +452,7 @@ public sealed partial class MainWindow
 
     private void QueueSave()
     {
-        _saveTimer.Stop();
-        _saveTimer.Start();
+        _saveScheduler.Schedule();
     }
 
 }

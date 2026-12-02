@@ -48,8 +48,9 @@ public sealed partial class MainWindow : Window
 
     private readonly DispatcherQueueTimer _timer;
     private readonly DispatcherQueueTimer _searchTimer;
-    private readonly DispatcherQueueTimer _saveTimer;
+    private readonly SaveScheduler _saveScheduler;
     private readonly DispatcherQueueTimer _refreshTimer;
+    private readonly StatusPresenter _status;
     private int _lastUiState = -1;
 
     private IReadOnlyList<TrackItem> _albumDetailTracks = Array.Empty<TrackItem>();
@@ -65,7 +66,6 @@ public sealed partial class MainWindow : Window
     // scope is opened at the top of the constructor.
     private readonly UiSuppressor _uiSuppress = new();
     private bool _scanning;
-    private bool _scanVisible;
     private bool _pendingRescan;
     private TrackItem? _playingTrack;
     private long _scanTotal;
@@ -79,6 +79,7 @@ public sealed partial class MainWindow : Window
     {
         var initialScope = _uiSuppress.Begin();
         InitializeComponent();
+        _status = new StatusPresenter(StatusText, InfoBar);
         _app = app;
         _settings = app.Settings;
         _library = app.Library;
@@ -123,14 +124,9 @@ public sealed partial class MainWindow : Window
             RefreshVisibleTracks();
         };
 
-        _saveTimer = DispatcherQueue.CreateTimer();
-        _saveTimer.Interval = TimeSpan.FromMilliseconds(800);
-        _saveTimer.IsRepeating = false;
-        _saveTimer.Tick += (_, _) =>
-        {
-            _saveTimer.Stop();
-            _settings.Save(_settings.Current);
-        };
+        _saveScheduler = new SaveScheduler(
+            DispatcherQueue, TimeSpan.FromMilliseconds(800),
+            () => _settings.Save(_settings.Current));
 
         _refreshTimer = DispatcherQueue.CreateTimer();
         _refreshTimer.Interval = TimeSpan.FromMinutes(5);
@@ -151,22 +147,16 @@ public sealed partial class MainWindow : Window
         ApplyTheme();
         ApplyPlayerSettings();
 
-        // The strip below the toolbar only exists when there is something in
-        // it; watching the text keeps the many existing assignments in sync.
-        StatusText.RegisterPropertyChangedCallback(
-            TextBlock.TextProperty, (_, _) => UpdateInfoBar());
-        UpdateInfoBar();
-
         if (NativeMethods.AbiVersionString() != ExpectedAbi)
         {
-            StatusText.Text = _localization.T(
+            _status.Text = _localization.T(
                 "status_abi_mismatch", NativeMethods.AbiVersionString(),
                 ExpectedAbi);
             ScanButton.IsEnabled = false;
         }
         else if (_app.StartupError is not null)
         {
-            StatusText.Text = _localization.T("status_init_failed", _app.StartupError);
+            _status.Text = _localization.T("status_init_failed", _app.StartupError);
             _app.Log?.Error("shell: " + _app.StartupError);
             ScanButton.IsEnabled = false;
         }
@@ -220,7 +210,7 @@ public sealed partial class MainWindow : Window
             {
                 // Nothing to report once the library is up: an idle window
                 // collapses the strip instead of sitting on a "Ready" line.
-                StatusText.Text = _allTracks.Count == 0
+                _status.Text = _allTracks.Count == 0
                     ? _localization.T("status_empty")
                     : string.Empty;
             }
@@ -228,7 +218,7 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("status_init_failed", exception.Message);
+            _status.Text = _localization.T("status_init_failed", exception.Message);
         }
     }
 
@@ -335,7 +325,7 @@ public sealed partial class MainWindow : Window
         _prepared = true;
         _timer.Stop();
         _searchTimer.Stop();
-        _saveTimer.Stop();
+        _saveScheduler.Stop();
         _refreshTimer.Stop();
         _monitor.Dispose();
 

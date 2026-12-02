@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         }
 
         var generation = ++_loadGeneration;
-        StatusText.Text = _localization.T("status_loading");
+        _status.Text = _localization.T("status_loading");
         var library = _library;
 
         // Tracks first: the list is what makes the shell usable, so filling it

@@ -41,11 +41,11 @@ public sealed partial class MainWindow
 
         try
         {
-            StatusText.Text = _localization.T("lookup_metadata");
+            _status.Text = _localization.T("lookup_metadata");
             var candidates = await MetadataLookupService.SearchAsync(track);
             if (candidates.Count == 0)
             {
-                StatusText.Text = _localization.T("metadata_no_match");
+                _status.Text = _localization.T("metadata_no_match");
                 return;
             }
             var best = candidates
@@ -95,11 +95,11 @@ public sealed partial class MainWindow
             ReplaceTrackMetadata(track, best);
             RefreshVisibleTracks();
             await LoadViewsAsync();
-            StatusText.Text = _localization.T("metadata_applied", best.Title);
+            _status.Text = _localization.T("metadata_applied", best.Title);
         }
         catch (Exception exception)
         {
-            StatusText.Text = _localization.T("metadata_lookup_failed",
+            _status.Text = _localization.T("metadata_lookup_failed",
                                               exception.Message);
             _app.Log?.Error("shell: metadata lookup failed: " + exception.Message);
         }
@@ -174,7 +174,7 @@ public sealed partial class MainWindow
         var package = new DataPackage();
         package.SetText(string.Join(Environment.NewLine, paths));
         Clipboard.SetContent(package);
-        StatusText.Text = _localization.T("status_copied", paths.Count);
+        _status.Text = _localization.T("status_copied", paths.Count);
     }
 
     private async void OnPropertiesClicked(object sender, RoutedEventArgs e)
@@ -187,7 +187,7 @@ public sealed partial class MainWindow
         var details = _library?.ReadStreamInfo(track.Path);
         if (details is null)
         {
-            StatusText.Text = _localization.T("info_unavailable");
+            _status.Text = _localization.T("info_unavailable");
             return;
         }
 
@@ -332,7 +332,7 @@ public sealed partial class MainWindow
             }
             catch (Exception exception)
             {
-                StatusText.Text = _localization.T("status_remove_failed",
+                _status.Text = _localization.T("status_remove_failed",
                                                   exception.Message);
                 _app.Log?.Error("shell: remove failed: " + exception.Message);
                 break;
@@ -340,7 +340,7 @@ public sealed partial class MainWindow
         }
         if (removed > 0)
         {
-            StatusText.Text = _localization.T("status_removed", removed);
+            _status.Text = _localization.T("status_removed", removed);
             _ = LoadViewsAsync();
         }
     }
@@ -458,7 +458,7 @@ public sealed partial class MainWindow
                     _queue.Append(files);
                     UpdateNextTrack();
                     ScheduleQueueSave();
-                    StatusText.Text = _localization.T("status_queued", files.Count);
+                    _status.Text = _localization.T("status_queued", files.Count);
                 }
                 else
                 {

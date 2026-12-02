@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NopeMusic.App;
 using NopeMusic.App.Models;
 
 namespace NopeMusic.Tests;
@@ -34,6 +35,9 @@ internal static class Program
         IsLosslessAcceptsKnownExtensions();
         IsLosslessRejectsLossyAndEmpty();
         IsHighResolutionCoversDepthAndRate();
+
+        SuppressorNestsScopes();
+        SuppressorIgnoresStaleScopes();
 
         Console.WriteLine(_failures == 0
             ? "all checks passed"
@@ -188,6 +192,40 @@ internal static class Program
               TrackFilters.IsHighResolution(16, 96000));
         Check("16 bit 44.1 kHz is not high resolution",
               !TrackFilters.IsHighResolution(16, 44100));
+    }
+
+    private static void SuppressorNestsScopes()
+    {
+        var suppressor = new UiSuppressor();
+        Check("handlers are active by default", !suppressor.IsSuppressed);
+        using (var outer = suppressor.Begin())
+        {
+            using (var inner = suppressor.Begin())
+            {
+                Check("nested scopes keep the handlers off",
+                      suppressor.IsSuppressed);
+            }
+            Check("an inner release keeps the outer scope",
+                  suppressor.IsSuppressed);
+        }
+        Check("the last release re-enables the handlers",
+              !suppressor.IsSuppressed);
+    }
+
+    private static void SuppressorIgnoresStaleScopes()
+    {
+        var suppressor = new UiSuppressor();
+        var stale = suppressor.Begin();
+        stale.Dispose();
+        stale.Dispose();
+        Check("double dispose does not underflow", !suppressor.IsSuppressed);
+
+        using (suppressor.Begin())
+        {
+            stale.Dispose();
+            Check("a stale scope does not release a newer one",
+                  suppressor.IsSuppressed);
+        }
     }
 
     private static bool Same(IReadOnlyList<string> actual, params string[] expected) =>

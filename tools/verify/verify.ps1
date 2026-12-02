@@ -15,6 +15,9 @@ playback cpu). Needs an interactive desktop like the UIA smoke test.
 Also builds the Windows NSIS installer and portable exe for the x64 / Release /
 nightly / self-contained matrix cell. Kept manual and outside CI.
 
+.PARAMETER IncludeShellTests
+Also runs the UI-free shell assertions in tools/shell-tests.
+
 .PARAMETER SkipSmoke
 Skips the UIA smoke test (use in non-interactive sessions).
 #>
@@ -22,6 +25,7 @@ param(
   [switch]$IncludeBench,
   [switch]$IncludePerf,
   [switch]$IncludePackaging,
+  [switch]$IncludeShellTests,
   [switch]$SkipSmoke
 )
 
@@ -75,6 +79,13 @@ Invoke-Step "golden PCM" {
 Invoke-Step "shell build" {
   & dotnet build (Join-Path $RepoRoot "src\windows\NopeMusic.App\NopeMusic.App.csproj") `
     -c Debug --nologo | Out-Null
+}
+
+if ($IncludeShellTests) {
+  Invoke-Step "shell tests" {
+    & dotnet run --project (Join-Path $RepoRoot "tools\shell-tests\ShellTests.csproj") `
+      -c Debug --nologo
+  }
 }
 
 if ($IncludePackaging) {
